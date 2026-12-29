@@ -8,28 +8,28 @@
 
 ## Latest Health Scan Status
 
-- **Last Updated:** `2026-12-29T06:32:50.002Z`
-- **Source:** Multi-Region Verification Fixture (`fixture`)
-- **Content Hash:** `ca241c4e22c9c974`
-- **Scan Duration:** 4.11s
-- **Deep Probe (ffprobe):** Signature + HLS mode
-- **Regional Verification:** BD, IN, SG, US, EU
+- **Last Updated:** `2026-12-29T08:14:06.346Z`
+- **Source:** iptv-org.github.io (`remote`)
+- **Content Hash:** `25b4c7311fbc584f`
+- **Scan Duration:** 2371.00s
+- **Deep Probe (ffprobe):** Enabled
+- **Regional Verification:** Not configured (inconclusive fallback active)
 
 | Status | Channels | Share |
 | :--- | ---: | ---: |
-| Total Channels | 17 | 100.0% |
-| WORKING | 8 | 47.1% |
-| SLOW | 2 | 11.8% |
-| UNSTABLE | 1 | 5.9% |
-| REGION_RESTRICTED | 2 | 11.8% |
-| UNAVAILABLE | 3 | 17.6% |
-| INCONCLUSIVE | 1 | 5.9% |
-| Avg Response Time | 220 ms | — |
+| Total Channels | 11148 | 100.0% |
+| WORKING | 3622 | 32.5% |
+| SLOW | 3405 | 30.5% |
+| UNSTABLE | 252 | 2.3% |
+| REGION_RESTRICTED | 0 | 0.0% |
+| UNAVAILABLE | 1645 | 14.8% |
+| INCONCLUSIVE | 2224 | 19.9% |
+| Avg Response Time | 2669 ms | — |
 
 ### Generated Files
 
-- [playlist.m3u](https://raw.githubusercontent.com/SA-San49/Hikaru-IPTV/main/generated/playlist.m3u) — Healthy channels (7 entries, metadata preserved)
-- [full-playlist.m3u](https://raw.githubusercontent.com/SA-San49/Hikaru-IPTV/main/generated/full-playlist.m3u) — All source channels (17 entries, metadata preserved)
+- [playlist.m3u](https://raw.githubusercontent.com/SA-San49/Hikaru-IPTV/main/generated/playlist.m3u) — Healthy channels (3600 entries, metadata preserved)
+- [full-playlist.m3u](https://raw.githubusercontent.com/SA-San49/Hikaru-IPTV/main/generated/full-playlist.m3u) — All source channels (11148 entries, metadata preserved)
 - [health.json](https://raw.githubusercontent.com/SA-San49/Hikaru-IPTV/main/generated/health.json) — Structured channel & regional health report
 - [report.csv](https://raw.githubusercontent.com/SA-San49/Hikaru-IPTV/main/generated/report.csv) — Downloadable spreadsheet report
 - [Web Dashboard](https://sa-san49.github.io/Hikaru-IPTV/) — Interactive monitoring console
