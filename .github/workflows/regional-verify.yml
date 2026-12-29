@@ -62,7 +62,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.gate.outputs.enabled == 'true'
-        run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Run regional verification probe
         if: steps.gate.outputs.enabled == 'true'
