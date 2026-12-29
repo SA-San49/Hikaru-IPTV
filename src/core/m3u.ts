@@ -256,6 +256,27 @@ export interface SerializeOptions {
   redactSensitiveUrls?: boolean;
   /** Include only this ordered subset of channels (e.g. healthy channels) */
   filterIds?: Set<string>;
+  /** Sets player-visible playlist name via both #EXTM3U name="..." and #PLAYLIST:... */
+  playlistTitle?: string;
+}
+
+/**
+ * Injects or replaces name="..." on an #EXTM3U header line while preserving all
+ * other attributes (url-tvg, x-tvg-url, custom tags) in their exact order.
+ */
+export function applyExtM3uTitle(rawHeaderLine: string, title: string): string {
+  const safeTitle = title.replace(/[\r\n"]/g, ' ').trim();
+  if (!safeTitle) return rawHeaderLine || '#EXTM3U';
+  const base = (rawHeaderLine || '#EXTM3U').trim();
+  if (!base.startsWith('#EXTM3U')) {
+    return `#EXTM3U name="${safeTitle}"`;
+  }
+  const suffix = base.slice('#EXTM3U'.length);
+  const nameAttrRegex = /\s+name\s*=\s*(?:"[^"]*"|'[^']*'|[^\s,"']+)/i;
+  if (nameAttrRegex.test(suffix)) {
+    return `#EXTM3U${suffix.replace(nameAttrRegex, ` name="${safeTitle}"`)}`;
+  }
+  return `#EXTM3U name="${safeTitle}"${suffix}`;
 }
 
 /**
@@ -265,9 +286,20 @@ export interface SerializeOptions {
  */
 export function serializeM3U(playlist: ParsedPlaylist, options: SerializeOptions = {}): string {
   const output: string[] = [];
-  output.push(playlist.header.rawLine || '#EXTM3U');
+  const rawHeader = playlist.header.rawLine || '#EXTM3U';
+
+  if (options.playlistTitle) {
+    const cleanTitle = options.playlistTitle.replace(/[\r\n]+/g, ' ').trim();
+    output.push(applyExtM3uTitle(rawHeader, cleanTitle));
+    output.push(`#PLAYLIST:${cleanTitle}`);
+  } else {
+    output.push(rawHeader);
+  }
 
   for (const comment of playlist.leadingComments) {
+    if (options.playlistTitle && /^#PLAYLIST:/i.test(comment.trim())) {
+      continue;
+    }
     output.push(comment);
   }
 

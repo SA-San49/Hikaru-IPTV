@@ -72,6 +72,16 @@ export function computeHealthSummary(
     .filter((r) => (r.status === 'WORKING' || r.status === 'SLOW') && r.responseTimeMs !== null)
     .map((r) => r.responseTimeMs as number);
 
+  const workingCount = channels.filter(
+    (r) => !r.hasSensitiveUrl && (r.status === 'WORKING' || r.status === 'SLOW')
+  ).length;
+  const inconsistentCount = channels.filter(
+    (r) => !r.hasSensitiveUrl && (r.status === 'INCONCLUSIVE' || r.status === 'UNSTABLE')
+  ).length;
+  const unavailableCount = channels.filter(
+    (r) => !r.hasSensitiveUrl && r.status === 'UNAVAILABLE'
+  ).length;
+
   return {
     total: channels.length,
     working: channels.filter((r) => r.status === 'WORKING').length,
@@ -80,15 +90,15 @@ export function computeHealthSummary(
     regionRestricted: channels.filter((r) => r.status === 'REGION_RESTRICTED').length,
     unavailable: channels.filter((r) => r.status === 'UNAVAILABLE').length,
     inconclusive: channels.filter((r) => r.status === 'INCONCLUSIVE').length,
-    healthyPlaylistCount: channels.filter((r) => {
-      if (r.hasSensitiveUrl) return false;
-      if (r.status === 'WORKING') return true;
-      if (options.includeSlowInHealthyPlaylist && r.status === 'SLOW') return true;
-      if (options.includeRegionRestrictedInHealthyPlaylist && r.status === 'REGION_RESTRICTED') {
-        return true;
-      }
-      return false;
-    }).length,
+    healthyPlaylistCount:
+      workingCount +
+      (options.includeRegionRestrictedInHealthyPlaylist
+        ? channels.filter((r) => !r.hasSensitiveUrl && r.status === 'REGION_RESTRICTED').length
+        : 0),
+    allPlaylistCount: channels.length,
+    workingPlaylistCount: workingCount,
+    inconsistentPlaylistCount: inconsistentCount,
+    unavailablePlaylistCount: unavailableCount,
     redactedUrlCount: channels.filter((r) => r.hasSensitiveUrl).length,
     avgResponseTimeMs:
       latencies.length > 0

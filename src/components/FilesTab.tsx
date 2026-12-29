@@ -7,20 +7,37 @@ interface FilesTabProps {
 }
 
 const GENERATED_FILES = [
-  { name: 'playlist.m3u', label: 'Healthy Channels Playlist' },
-  { name: 'full-playlist.m3u', label: 'All Channels (Lossless Metadata)' },
+  { name: 'Hikaru-IPTV(Working).m3u', label: 'Working Playlist (WORKING + SLOW)' },
+  { name: 'Hikaru-IPTV(All).m3u', label: 'All Channels (Lossless Metadata)' },
+  { name: 'Hikaru-IPTV(Inconsistent).m3u', label: 'Inconsistent (INCONCLUSIVE + UNSTABLE)' },
+  { name: 'Hikaru-IPTV(Unavailable).m3u', label: 'Unavailable (Failed Validation)' },
+  { name: 'playlist.m3u', label: 'Legacy Alias (Working)' },
+  { name: 'full-playlist.m3u', label: 'Legacy Alias (All)' },
   { name: 'health.json', label: 'Structured Health Report' },
   { name: 'report.csv', label: 'CSV Spreadsheet Report' },
   { name: 'README.md', label: 'Auto-Updated README' },
 ];
 
+function getPlaylistLink(filename: string, staticPagesMode: boolean): string {
+  if (typeof window === 'undefined') return `./generated/${filename}`;
+  if (staticPagesMode) {
+    const match = window.location.hostname.match(/^([^.]+)\.github\.io$/i);
+    if (match) {
+      const repo = window.location.pathname.split('/').filter(Boolean)[0] || 'Hikaru-IPTV';
+      return `https://raw.githubusercontent.com/${match[1]}/${repo}/main/generated/${filename}`;
+    }
+  }
+  return `${window.location.origin}/generated/${filename}`;
+}
+
 export function FilesTab({ staticPagesMode }: FilesTabProps) {
-  const [selectedName, setSelectedName] = useState<string>('playlist.m3u');
+  const [selectedName, setSelectedName] = useState<string>('Hikaru-IPTV(Working).m3u');
   const [selectedKind, setSelectedKind] = useState<'generated' | 'repo'>('generated');
   const [content, setContent] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [repoFiles, setRepoFiles] = useState<RepoFileEntry[]>([]);
   const [copied, setCopied] = useState<boolean>(false);
+  const [copiedUrl, setCopiedUrl] = useState<boolean>(false);
 
   useEffect(() => {
     if (staticPagesMode) return;
@@ -63,6 +80,16 @@ export function FilesTab({ staticPagesMode }: FilesTabProps) {
     }
   };
 
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(getPlaylistLink(selectedName, staticPagesMode));
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 1800);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts.
+    }
+  };
+
   const downloadHref =
     selectedKind === 'generated'
       ? staticPagesMode
@@ -77,7 +104,7 @@ export function FilesTab({ staticPagesMode }: FilesTabProps) {
           Repository Files & Exports
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Preview and download generated playlists, reports, GitHub Actions workflows, and automated PR review configurations.
+          Copy playlist URLs instantly, preview generated M3U/JSON/CSV outputs, and inspect GitHub Actions workflows.
         </p>
       </div>
 
@@ -154,6 +181,16 @@ export function FilesTab({ staticPagesMode }: FilesTabProps) {
               {selectedName}
             </span>
             <div className="flex items-center gap-2">
+              {selectedKind === 'generated' && selectedName !== 'README.md' && (
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                >
+                  {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedUrl ? 'Link Copied' : 'Copy Link'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleCopy}

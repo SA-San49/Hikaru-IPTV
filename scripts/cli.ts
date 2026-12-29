@@ -91,11 +91,11 @@ async function main() {
     ),
     connectTimeoutMs: parseIntOrDefault(
       parseArg(args, '--timeout-ms') ?? process.env.HIKARU_CONNECT_TIMEOUT_MS,
-      5000
+      6500
     ),
     streamTimeoutMs: parseIntOrDefault(
       parseArg(args, '--stream-timeout-ms') ?? process.env.HIKARU_STREAM_TIMEOUT_MS,
-      7000
+      8000
     ),
     retries: parseIntOrDefault(parseArg(args, '--retries') ?? process.env.HIKARU_RETRIES, 1),
     backoffBaseMs: parseIntOrDefault(process.env.HIKARU_BACKOFF_BASE_MS, 250),
@@ -103,7 +103,7 @@ async function main() {
       parseArg(args, '--rate-limit-ms') ?? process.env.HIKARU_RATE_LIMIT_MS,
       15
     ),
-    slowThresholdMs: parseIntOrDefault(process.env.HIKARU_SLOW_THRESHOLD_MS, 2500),
+    slowThresholdMs: parseIntOrDefault(process.env.HIKARU_SLOW_THRESHOLD_MS, 3500),
     maxBytesPerProbe: parseIntOrDefault(process.env.HIKARU_MAX_BYTES_PER_PROBE, 64 * 1024),
     useFfprobe:
       ffprobeMode !== 'off' &&
@@ -116,7 +116,7 @@ async function main() {
     ),
     deadlineAtMs,
     includeSlowInHealthyPlaylist:
-      (process.env.HIKARU_INCLUDE_SLOW ?? 'false').toLowerCase() === 'true',
+      (process.env.HIKARU_INCLUDE_SLOW ?? 'true').toLowerCase() === 'true',
     includeRegionRestrictedInHealthyPlaylist:
       (process.env.HIKARU_INCLUDE_REGION_RESTRICTED ?? 'false').toLowerCase() === 'true',
     allowLocalNetwork: Boolean(fixturePath) && hasFlag(args, '--allow-local'),

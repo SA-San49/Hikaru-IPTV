@@ -5,13 +5,20 @@ import path from 'node:path';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { detectMediaSignature, probeChannelOnce, runWithConcurrency } from '../src/core/checker.ts';
+import {
+  detectMediaSignature,
+  extractChannelHeaders,
+  extractHlsUris,
+  probeChannelOnce,
+  runWithConcurrency,
+} from '../src/core/checker.ts';
 import { classifyChannel } from '../src/core/classifier.ts';
 import { buildValidMpegTsBuffer, startFixtureStreamServer } from '../src/core/fixture-server.ts';
-import { parseM3U, serializeM3U } from '../src/core/m3u.ts';
+import { applyExtM3uTitle, parseM3U, serializeM3U } from '../src/core/m3u.ts';
 import {
   computeContentHash,
   generateCsvReport,
+  PLAYLIST_FILES,
   updateReadmeStatus,
 } from '../src/core/outputs.ts';
 import { runHealthScan } from '../src/core/runner.ts';
@@ -145,31 +152,65 @@ test('end-to-end scan validates working, slow, unstable, region-restricted, unav
     assert.equal(tokenChannel?.hasSensitiveUrl, true);
     assert.equal(tokenChannel?.publicUrl.includes('super_secret_token_value'), false);
 
+    const workingM3u = await fs.readFile(path.join(outDir, PLAYLIST_FILES.working.filename), 'utf8');
+    const allM3u = await fs.readFile(path.join(outDir, PLAYLIST_FILES.all.filename), 'utf8');
+    const inconsistentM3u = await fs.readFile(path.join(outDir, PLAYLIST_FILES.inconsistent.filename), 'utf8');
+    const unavailableM3u = await fs.readFile(path.join(outDir, PLAYLIST_FILES.unavailable.filename), 'utf8');
     const healthyM3u = await fs.readFile(path.join(outDir, 'playlist.m3u'), 'utf8');
     const fullM3u = await fs.readFile(path.join(outDir, 'full-playlist.m3u'), 'utf8');
     const healthJson = JSON.parse(await fs.readFile(path.join(outDir, 'health.json'), 'utf8'));
     const csv = await fs.readFile(path.join(outDir, 'report.csv'), 'utf8');
     const readme = await fs.readFile(readmePath, 'utf8');
 
-    // Metadata survives full fetch -> check -> export cycle
-    assert.ok(healthyM3u.includes('x-hikaru-source="public-fta"'));
-    assert.ok(healthyM3u.includes('#EXTVLCOPT:http-user-agent=HikaruTestPlayer/1.0'));
-    assert.ok(healthyM3u.includes('#KODIPROP:inputstream.adaptive.manifest_type=hls'));
-    assert.equal(healthyM3u.includes('super_secret_token_value'), false);
-    assert.equal(healthyM3u.includes('Fake200.us'), false);
-    assert.equal(healthyM3u.includes('Dead404.de'), false);
+    // Aliases match named playlists and include player-visible titles
+    assert.equal(healthyM3u, workingM3u);
+    assert.equal(fullM3u, allM3u);
+    assert.ok(workingM3u.startsWith('#EXTM3U name="Hikaru-IPTV(Working)"'));
+    assert.ok(workingM3u.includes('\n#PLAYLIST:Hikaru-IPTV(Working)\n'));
+    assert.ok(allM3u.startsWith('#EXTM3U name="Hikaru-IPTV(All)"'));
+    assert.ok(inconsistentM3u.startsWith('#EXTM3U name="Hikaru-IPTV(Inconsistent)"'));
+    assert.ok(unavailableM3u.startsWith('#EXTM3U name="Hikaru-IPTV(Unavailable)"'));
 
-    assert.equal(fullM3u.includes('super_secret_token_value'), false);
-    assert.ok(fullM3u.includes('REDACTED'));
-    assert.ok(fullM3u.includes('Dead404.de'));
+    // Working includes WORKING + SLOW, excludes UNAVAILABLE / INCONCLUSIVE / tokenized
+    assert.ok(workingM3u.includes('NHKWorld.jp'));
+    assert.ok(workingM3u.includes('SlowCinema.uk'));
+    assert.equal(workingM3u.includes('FlakySports.eu'), false);
+    assert.equal(workingM3u.includes('TimeoutFeed.eu'), false);
+    assert.equal(workingM3u.includes('Dead404.de'), false);
+
+    // Inconsistent includes UNSTABLE + INCONCLUSIVE
+    assert.ok(inconsistentM3u.includes('FlakySports.eu'));
+    assert.ok(inconsistentM3u.includes('TimeoutFeed.eu'));
+    assert.equal(inconsistentM3u.includes('NHKWorld.jp'), false);
+
+    // Unavailable includes UNAVAILABLE only
+    assert.ok(unavailableM3u.includes('Fake200.us'));
+    assert.ok(unavailableM3u.includes('EmptyHls.jp'));
+    assert.ok(unavailableM3u.includes('Dead404.de'));
+    assert.equal(unavailableM3u.includes('NHKWorld.jp'), false);
+
+    // Metadata survives full fetch -> check -> export cycle
+    assert.ok(workingM3u.includes('x-hikaru-source="public-fta"'));
+    assert.ok(workingM3u.includes('#EXTVLCOPT:http-user-agent=HikaruTestPlayer/1.0'));
+    assert.ok(workingM3u.includes('#KODIPROP:inputstream.adaptive.manifest_type=hls'));
+    assert.equal(workingM3u.includes('super_secret_token_value'), false);
+    assert.equal(workingM3u.includes('Fake200.us'), false);
+    assert.equal(workingM3u.includes('Dead404.de'), false);
+
+    assert.equal(allM3u.includes('super_secret_token_value'), false);
+    assert.ok(allM3u.includes('REDACTED'));
+    assert.ok(allM3u.includes('Dead404.de'));
 
     assert.equal(healthJson.channels.length, fixture.playlist.channels.length);
     assert.ok(csv.startsWith('channel_id,tvg_id,name,country,language,category,status'));
     assert.equal(csv.trim().split('\n').length, fixture.playlist.channels.length + 1);
 
-    // README auto-update preserves footer & writes links/metrics
+    // README auto-update preserves footer & writes individual copyable fenced blocks for all 4 playlists
     assert.ok(readme.includes('## Latest Health Scan Status'));
-    assert.ok(readme.includes('https://raw.githubusercontent.com/example/Hikaru-IPTV/main/generated/playlist.m3u'));
+    assert.ok(readme.includes('```text\nhttps://raw.githubusercontent.com/example/Hikaru-IPTV/main/generated/Hikaru-IPTV(Working).m3u\n```'));
+    assert.ok(readme.includes('```text\nhttps://raw.githubusercontent.com/example/Hikaru-IPTV/main/generated/Hikaru-IPTV(All).m3u\n```'));
+    assert.ok(readme.includes('```text\nhttps://raw.githubusercontent.com/example/Hikaru-IPTV/main/generated/Hikaru-IPTV(Inconsistent).m3u\n```'));
+    assert.ok(readme.includes('```text\nhttps://raw.githubusercontent.com/example/Hikaru-IPTV/main/generated/Hikaru-IPTV(Unavailable).m3u\n```'));
     assert.ok(readme.includes('Footer'));
 
     // Content hash stability check
@@ -462,11 +503,27 @@ test('media signatures detect BOM HLS, fMP4 moof/styp, ID3, and ADTS audio strea
   const fmp4 = Buffer.from([0x00, 0x00, 0x00, 0x18, 0x6d, 0x6f, 0x6f, 0x66, 0x00, 0x00]);
   assert.equal(detectMediaSignature(fmp4, 'video/mp4').isMedia, true);
 
-  const id3 = Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00]);
+  const id3 = Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10]);
   assert.equal(detectMediaSignature(id3, 'audio/aac').isMedia, true);
 
-  const adts = Buffer.from([0xff, 0xf1, 0x50, 0x80]);
+  const adts = Buffer.from([
+    0xff, 0xf1, 0x50, 0x80, 0x02, 0x00, 0xfc, 0x00,
+    0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+  ]);
   assert.equal(detectMediaSignature(adts, 'audio/aac').isMedia, true);
+
+  // MPEG-DASH manifest accepted while generic XML error page rejected
+  const dash = Buffer.from(
+    '<?xml version="1.0"?><MPD xmlns="urn:mpeg:dash:schema:mpd:2011"><Period id="p0"><AdaptationSet/></Period></MPD>'
+  );
+  assert.equal(detectMediaSignature(dash, 'application/dash+xml').kind, 'dash');
+  const genericXml = Buffer.from('<?xml version="1.0"?><error>Stream offline</error>');
+  assert.equal(detectMediaSignature(genericXml, 'application/xml').isMedia, false);
+
+  // False-positive hardening: single 'G' byte or plain-text octet-stream error rejected
+  assert.equal(detectMediaSignature(Buffer.from('Gone'), 'video/mp2t').isMedia, false);
+  const textError = Buffer.from('Error: Stream temporarily unavailable. '.repeat(25));
+  assert.equal(detectMediaSignature(textError, 'application/octet-stream').isMedia, false);
 });
 
 test('runWithConcurrency enforces maxPerHost throttling and respects deadlineAtMs', async () => {
@@ -569,6 +626,133 @@ test('probeChannelOnce follows HLS master -> variant -> segment and rejects dead
     const badRes = await probeChannelOnce(badCh, 1, baseCfg);
     assert.equal(badRes.accessible, false);
     assert.equal(badRes.errorCode, 'HLS_SEGMENT_FAIL');
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+  }
+});
+
+test('extractHlsUris skips bare EXT-X directives and applyExtM3uTitle preserves existing attributes', () => {
+  const brokenManifest = [
+    '#EXTM3U',
+    'EXT-X-VERSION:6',
+    '#EXT-X-STREAM-INF:BANDWIDTH=1500000',
+    '576p/index.m3u8',
+    '240p/index.m3u8',
+  ].join('\n');
+  const uris = extractHlsUris(brokenManifest, 'https://ncdn.example/abadan/live/playlist.m3u8');
+  assert.deepEqual(uris, [
+    'https://ncdn.example/abadan/live/576p/index.m3u8',
+    'https://ncdn.example/abadan/live/240p/index.m3u8',
+  ]);
+
+  assert.equal(
+    applyExtM3uTitle('#EXTM3U url-tvg="https://epg.example/xml" name="Old"', 'Hikaru-IPTV(Working)'),
+    '#EXTM3U url-tvg="https://epg.example/xml" name="Hikaru-IPTV(Working)"'
+  );
+  assert.equal(
+    applyExtM3uTitle('#EXTM3U x-tvg-url="https://epg.example/xml"', 'Hikaru-IPTV(All)'),
+    '#EXTM3U name="Hikaru-IPTV(All)" x-tvg-url="https://epg.example/xml"'
+  );
+});
+
+test('probeChannelOnce honors #EXTVLCOPT headers, validates AES-128 HLS keys, and follows depth-3 manifests', async () => {
+  const ts = buildValidMpegTsBuffer(6);
+  // Deterministic non-text ciphertext (>= 512 bytes) simulating AES-128 encrypted HLS segment
+  const encryptedSeg = Buffer.from(Array.from({ length: 1024 }, (_, i) => (i * 73 + 19) & 0xff));
+  const aesKey = Buffer.alloc(16, 0xab);
+
+  const server = http.createServer((req, res) => {
+    const p = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    if (p === '/hdr/live.m3u8') {
+      if (req.headers['user-agent'] !== 'MyTVPlayer/9.0' || req.headers.referer !== 'https://player.example/') {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'video/mp2t' });
+      res.end(ts);
+    } else if (p === '/aes-ok/index.m3u8') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+      res.end('#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="/aes-ok/key.bin"\n#EXTINF:5,\nseg.ts\n');
+    } else if (p === '/aes-ok/key.bin') {
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+      res.end(aesKey);
+    } else if (p === '/aes-ok/seg.ts') {
+      res.writeHead(200, { 'Content-Type': 'video/mp2t' });
+      res.end(encryptedSeg);
+    } else if (p === '/aes-dead-key/index.m3u8') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+      res.end('#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="/aes-dead-key/missing.key"\n#EXTINF:5,\nseg.ts\n');
+    } else if (p === '/aes-dead-key/seg.ts') {
+      res.writeHead(200, { 'Content-Type': 'video/mp2t' });
+      res.end(encryptedSeg);
+    } else if (p === '/deep/l0.m3u8') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+      res.end('#EXTM3U\nEXT-X-VERSION:6\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nl1.m3u8\n');
+    } else if (p === '/deep/l1.m3u8') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+      res.end('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nl2.m3u8\n');
+    } else if (p === '/deep/l2.m3u8') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+      res.end('#EXTM3U\n#EXTINF:4,\nchunk.ts\n');
+    } else if (p === '/deep/chunk.ts') {
+      res.writeHead(200, { 'Content-Type': 'video/mp2t' });
+      res.end(ts);
+    } else {
+      res.writeHead(404);
+      res.end('missing');
+    }
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  try {
+    const cfg = {
+      sourceKind: 'fixture' as const,
+      sourceLabel: 'accuracy-test',
+      primaryRegion: 'us' as const,
+      concurrency: 2,
+      connectTimeoutMs: 1000,
+      streamTimeoutMs: 1500,
+      retries: 0,
+      backoffBaseMs: 20,
+      rateLimitMs: 0,
+      slowThresholdMs: 2000,
+      maxBytesPerProbe: 64 * 1024,
+      useFfprobe: false,
+      ffprobeMode: 'off' as const,
+      maxChannels: 0,
+      includeSlowInHealthyPlaylist: true,
+      includeRegionRestrictedInHealthyPlaylist: false,
+      allowLocalNetwork: true,
+      regionalEndpoints: {},
+    };
+
+    const hdrCh = parseM3U(
+      [
+        '#EXTM3U',
+        '#EXTINF:-1,Header Protected',
+        '#EXTVLCOPT:http-user-agent=MyTVPlayer/9.0\r\n',
+        '#EXTVLCOPT:http-referrer=https://player.example/',
+        `${baseUrl}/hdr/live.m3u8`,
+      ].join('\n')
+    ).channels[0];
+    assert.equal(extractChannelHeaders(hdrCh).userAgent, 'MyTVPlayer/9.0');
+    assert.equal(extractChannelHeaders(hdrCh).referer, 'https://player.example/');
+    const hdrRes = await probeChannelOnce(hdrCh, 1, cfg);
+    assert.equal(hdrRes.accessible, true);
+
+    const aesOkCh = parseM3U(`#EXTM3U\n#EXTINF:-1,AES OK\n${baseUrl}/aes-ok/index.m3u8\n`).channels[0];
+    assert.equal((await probeChannelOnce(aesOkCh, 1, cfg)).accessible, true);
+
+    const aesBadCh = parseM3U(`#EXTM3U\n#EXTINF:-1,AES Dead Key\n${baseUrl}/aes-dead-key/index.m3u8\n`).channels[0];
+    const aesBadRes = await probeChannelOnce(aesBadCh, 1, cfg);
+    assert.equal(aesBadRes.accessible, false);
+    assert.equal(aesBadRes.errorCode, 'HLS_KEY_FAIL');
+
+    const deepCh = parseM3U(`#EXTM3U\n#EXTINF:-1,Deep 3\n${baseUrl}/deep/l0.m3u8\n`).channels[0];
+    assert.equal((await probeChannelOnce(deepCh, 1, cfg)).accessible, true);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
   }

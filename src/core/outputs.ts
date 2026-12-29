@@ -130,9 +130,22 @@ export async function atomicWriteFile(filePath: string, content: string): Promis
   await fs.rename(tempPath, filePath);
 }
 
+export const PLAYLIST_FILES = {
+  working: { filename: 'Hikaru-IPTV(Working).m3u', title: 'Hikaru-IPTV(Working)' },
+  all: { filename: 'Hikaru-IPTV(All).m3u', title: 'Hikaru-IPTV(All)' },
+  inconsistent: { filename: 'Hikaru-IPTV(Inconsistent).m3u', title: 'Hikaru-IPTV(Inconsistent)' },
+  unavailable: { filename: 'Hikaru-IPTV(Unavailable).m3u', title: 'Hikaru-IPTV(Unavailable)' },
+} as const;
+
 export interface GeneratedArtifacts {
+  /** Hikaru-IPTV(Working).m3u (and backward-compatible playlist.m3u alias) */
   playlistM3u: string;
+  /** Hikaru-IPTV(All).m3u (and backward-compatible full-playlist.m3u alias) */
   fullPlaylistM3u: string;
+  /** Hikaru-IPTV(Inconsistent).m3u (INCONCLUSIVE + UNSTABLE) */
+  inconsistentPlaylistM3u: string;
+  /** Hikaru-IPTV(Unavailable).m3u (UNAVAILABLE) */
+  unavailablePlaylistM3u: string;
   healthJson: string;
   reportCsv: string;
   contentHash: string;
@@ -142,34 +155,77 @@ export function buildGeneratedArtifacts(
   playlist: ParsedPlaylist,
   report: HealthReport,
   options: {
-    includeSlowInHealthyPlaylist: boolean;
+    includeSlowInHealthyPlaylist?: boolean;
     includeRegionRestrictedInHealthyPlaylist: boolean;
   }
 ): GeneratedArtifacts {
-  const healthyIds = new Set<string>();
+  const workingIds = new Set<string>();
+  const inconsistentIds = new Set<string>();
+  const unavailableIds = new Set<string>();
+
   for (const ch of report.channels) {
-    if (ch.status === 'WORKING') healthyIds.add(ch.id);
-    if (options.includeSlowInHealthyPlaylist && ch.status === 'SLOW') healthyIds.add(ch.id);
-    if (
+    // Working playlist always combines WORKING + SLOW (plus REGION_RESTRICTED only when explicitly opted in).
+    if (ch.status === 'WORKING' || ch.status === 'SLOW') {
+      workingIds.add(ch.id);
+    } else if (
       options.includeRegionRestrictedInHealthyPlaylist &&
       ch.status === 'REGION_RESTRICTED'
     ) {
-      healthyIds.add(ch.id);
+      workingIds.add(ch.id);
+    } else if (ch.status === 'INCONCLUSIVE' || ch.status === 'UNSTABLE') {
+      inconsistentIds.add(ch.id);
+    } else if (ch.status === 'UNAVAILABLE') {
+      unavailableIds.add(ch.id);
     }
   }
 
-  // Always redact/omit tokenized URLs from public playlists.
+  // Always redact/omit tokenized URLs from public playlists and embed player-visible names.
   const playlistM3u = serializeM3U(playlist, {
-    filterIds: healthyIds,
+    filterIds: workingIds,
     omitSensitiveUrls: true,
+    playlistTitle: PLAYLIST_FILES.working.title,
   });
 
   const fullPlaylistM3u = serializeM3U(playlist, {
     redactSensitiveUrls: true,
+    playlistTitle: PLAYLIST_FILES.all.title,
   });
 
+  const inconsistentPlaylistM3u = serializeM3U(playlist, {
+    filterIds: inconsistentIds,
+    omitSensitiveUrls: true,
+    playlistTitle: PLAYLIST_FILES.inconsistent.title,
+  });
+
+  const unavailablePlaylistM3u = serializeM3U(playlist, {
+    filterIds: unavailableIds,
+    omitSensitiveUrls: true,
+    playlistTitle: PLAYLIST_FILES.unavailable.title,
+  });
+
+  let workingPublicCount = 0;
+  let inconsistentPublicCount = 0;
+  let unavailablePublicCount = 0;
+  for (const ch of report.channels) {
+    if (ch.hasSensitiveUrl) continue;
+    if (workingIds.has(ch.id)) workingPublicCount++;
+    else if (inconsistentIds.has(ch.id)) inconsistentPublicCount++;
+    else if (unavailableIds.has(ch.id)) unavailablePublicCount++;
+  }
+
   const contentHash = computeContentHash(playlistM3u, fullPlaylistM3u, report.channels);
-  const reportWithHash: HealthReport = { ...report, contentHash };
+  const reportWithHash: HealthReport = {
+    ...report,
+    contentHash,
+    summary: {
+      ...report.summary,
+      healthyPlaylistCount: workingPublicCount,
+      allPlaylistCount: report.channels.length,
+      workingPlaylistCount: workingPublicCount,
+      inconsistentPlaylistCount: inconsistentPublicCount,
+      unavailablePlaylistCount: unavailablePublicCount,
+    },
+  };
 
   const healthJson = JSON.stringify(reportWithHash, null, 2) + '\n';
   const reportCsv = generateCsvReport(report.channels);
@@ -177,6 +233,8 @@ export function buildGeneratedArtifacts(
   return {
     playlistM3u,
     fullPlaylistM3u,
+    inconsistentPlaylistM3u,
+    unavailablePlaylistM3u,
     healthJson,
     reportCsv,
     contentHash,
@@ -192,8 +250,21 @@ export async function writeGeneratedArtifacts(
   artifacts: GeneratedArtifacts
 ): Promise<void> {
   for (const dir of outDirs) {
+    // 4 primary named playlists with player-visible titles
+    await atomicWriteFile(path.join(dir, PLAYLIST_FILES.working.filename), artifacts.playlistM3u);
+    await atomicWriteFile(path.join(dir, PLAYLIST_FILES.all.filename), artifacts.fullPlaylistM3u);
+    await atomicWriteFile(
+      path.join(dir, PLAYLIST_FILES.inconsistent.filename),
+      artifacts.inconsistentPlaylistM3u
+    );
+    await atomicWriteFile(
+      path.join(dir, PLAYLIST_FILES.unavailable.filename),
+      artifacts.unavailablePlaylistM3u
+    );
+    // Backward-compatible aliases (same player-visible titles inside headers)
     await atomicWriteFile(path.join(dir, 'playlist.m3u'), artifacts.playlistM3u);
     await atomicWriteFile(path.join(dir, 'full-playlist.m3u'), artifacts.fullPlaylistM3u);
+    // Reports
     await atomicWriteFile(path.join(dir, 'health.json'), artifacts.healthJson);
     await atomicWriteFile(path.join(dir, 'report.csv'), artifacts.reportCsv);
   }
@@ -226,7 +297,7 @@ const README_END = '<!-- HIKARU-STATUS:END -->';
 
 /**
  * Renders the auto-updated README status section with scan metrics, timestamps,
- * and direct links to all generated files.
+ * and individual copyable fenced code blocks for all 4 named playlists.
  */
 export function renderReadmeStatusSection(report: HealthReport, repoSlug?: string): string {
   const s = report.summary;
@@ -238,36 +309,72 @@ export function renderReadmeStatusSection(report: HealthReport, repoSlug?: strin
     ? `https://${repoSlug.split('/')[0].toLowerCase()}.github.io/${repoSlug.split('/')[1]}/`
     : './';
 
+  const workingCount = s.workingPlaylistCount ?? s.working + s.slow;
+  const inconsistentCount = s.inconsistentPlaylistCount ?? s.inconclusive + s.unstable;
+  const unavailableCount = s.unavailablePlaylistCount ?? s.unavailable;
+  const allCount = s.allPlaylistCount ?? s.total;
+
   return [
     README_START,
     '',
+    '## Playlists',
+    '',
+    'Click the copy icon on the right side of any box to copy the playlist link instantly. Each playlist embeds its display name (`#EXTM3U name="..."` and `#PLAYLIST:...`) so it appears cleanly in TiviMate, Televizo, OTT Navigator, VLC, Kodi, and Android IPTV players.',
+    '',
+    `### Hikaru-IPTV(Working) — \`${workingCount.toLocaleString('en-US')}\` channels`,
+    'Verified playable streams (**WORKING + SLOW**). Tokenized URLs are omitted for safety.',
+    '```text',
+    `${rawBase}/${PLAYLIST_FILES.working.filename}`,
+    '```',
+    '',
+    `### Hikaru-IPTV(All) — \`${allCount.toLocaleString('en-US')}\` channels`,
+    'Complete source playlist in original order with all metadata preserved. Sensitive query tokens are redacted.',
+    '```text',
+    `${rawBase}/${PLAYLIST_FILES.all.filename}`,
+    '```',
+    '',
+    `### Hikaru-IPTV(Inconsistent) — \`${inconsistentCount.toLocaleString('en-US')}\` channels`,
+    'Streams needing retry or regional verification (**INCONCLUSIVE + UNSTABLE** — e.g. timeouts, HTTP 403/geo-blocks, or flaky responses).',
+    '```text',
+    `${rawBase}/${PLAYLIST_FILES.inconsistent.filename}`,
+    '```',
+    '',
+    `### Hikaru-IPTV(Unavailable) — \`${unavailableCount.toLocaleString('en-US')}\` channels`,
+    'Streams that failed media validation (**UNAVAILABLE** — HTTP 404/410, dead segments, or HTML error pages).',
+    '```text',
+    `${rawBase}/${PLAYLIST_FILES.unavailable.filename}`,
+    '```',
+    '',
+    '> **Legacy aliases:** `playlist.m3u` (Working) and `full-playlist.m3u` (All) remain updated alongside the 4 named playlists above.',
+    '',
     '## Latest Health Scan Status',
     '',
-    `- **Last Updated:** \`${report.completedAt}\``,
-    `- **Source:** ${report.sourceLabel} (\`${report.sourceKind}\`)`,
-    `- **Content Hash:** \`${report.contentHash}\``,
-    `- **Scan Duration:** ${(report.durationMs / 1000).toFixed(2)}s`,
-    `- **Deep Probe (ffprobe):** ${report.ffprobeEnabled && report.ffprobeAvailable ? 'Enabled' : 'Signature + HLS mode'}`,
-    `- **Regional Verification:** ${report.regionalTestingConfigured ? report.configuredRegions.map((r) => r.toUpperCase()).join(', ') : 'Not configured (inconclusive fallback active)'}`,
+    '| Metric | Value |',
+    '| :--- | :--- |',
+    `| **Last Updated** | \`${report.completedAt}\` |`,
+    `| **Source** | ${report.sourceLabel} (\`${report.sourceKind}\`) |`,
+    `| **Content Hash** | \`${report.contentHash}\` |`,
+    `| **Scan Duration** | ${(report.durationMs / 1000).toFixed(2)}s |`,
+    `| **Deep Probe (ffprobe)** | ${report.ffprobeEnabled && report.ffprobeAvailable ? 'Enabled (fallback + codec verify)' : 'Signature + HLS/DASH mode'} |`,
+    `| **Regional Verification** | ${report.regionalTestingConfigured ? report.configuredRegions.map((r) => r.toUpperCase()).join(', ') : 'Primary runner (403/timeouts classified as Inconclusive)'} |`,
     '',
-    '| Status | Channels | Share |',
-    '| :--- | ---: | ---: |',
-    `| Total Channels | ${s.total} | 100.0% |`,
-    `| WORKING | ${s.working} | ${pct(s.working)} |`,
-    `| SLOW | ${s.slow} | ${pct(s.slow)} |`,
-    `| UNSTABLE | ${s.unstable} | ${pct(s.unstable)} |`,
-    `| REGION_RESTRICTED | ${s.regionRestricted} | ${pct(s.regionRestricted)} |`,
-    `| UNAVAILABLE | ${s.unavailable} | ${pct(s.unavailable)} |`,
-    `| INCONCLUSIVE | ${s.inconclusive} | ${pct(s.inconclusive)} |`,
-    `| Avg Response Time | ${s.avgResponseTimeMs !== null ? `${s.avgResponseTimeMs} ms` : '—'} | — |`,
+    '| Classification | Channels | Share | Included In |',
+    '| :--- | ---: | ---: | :--- |',
+    `| **Total Channels** | ${s.total.toLocaleString('en-US')} | 100.0% | \`Hikaru-IPTV(All)\` |`,
+    `| WORKING | ${s.working.toLocaleString('en-US')} | ${pct(s.working)} | \`Hikaru-IPTV(Working)\` |`,
+    `| SLOW | ${s.slow.toLocaleString('en-US')} | ${pct(s.slow)} | \`Hikaru-IPTV(Working)\` |`,
+    `| UNSTABLE | ${s.unstable.toLocaleString('en-US')} | ${pct(s.unstable)} | \`Hikaru-IPTV(Inconsistent)\` |`,
+    `| INCONCLUSIVE | ${s.inconclusive.toLocaleString('en-US')} | ${pct(s.inconclusive)} | \`Hikaru-IPTV(Inconsistent)\` |`,
+    `| REGION_RESTRICTED | ${s.regionRestricted.toLocaleString('en-US')} | ${pct(s.regionRestricted)} | \`Hikaru-IPTV(All)\` |`,
+    `| UNAVAILABLE | ${s.unavailable.toLocaleString('en-US')} | ${pct(s.unavailable)} | \`Hikaru-IPTV(Unavailable)\` |`,
+    `| Redacted Token URLs | ${s.redactedUrlCount.toLocaleString('en-US')} | ${pct(s.redactedUrlCount)} | Redacted / omitted from public lists |`,
+    `| Avg / Median Latency | ${s.avgResponseTimeMs !== null ? `${s.avgResponseTimeMs} ms` : '—'} / ${s.medianResponseTimeMs !== null ? `${s.medianResponseTimeMs} ms` : '—'} | — | — |`,
     '',
-    '### Generated Files',
+    '### Reports & Dashboard',
     '',
-    `- [playlist.m3u](${rawBase}/playlist.m3u) — Healthy channels (${s.healthyPlaylistCount} entries, metadata preserved)`,
-    `- [full-playlist.m3u](${rawBase}/full-playlist.m3u) — All source channels (${s.total} entries, metadata preserved)`,
-    `- [health.json](${rawBase}/health.json) — Structured channel & regional health report`,
-    `- [report.csv](${rawBase}/report.csv) — Downloadable spreadsheet report`,
-    `- [Web Dashboard](${pagesUrl}) — Interactive monitoring console`,
+    `- [Web Monitoring Dashboard](${pagesUrl}) — Interactive channel browser, filters & copyable URLs`,
+    `- [health.json](${rawBase}/health.json) — Structured JSON report with probe details & codecs`,
+    `- [report.csv](${rawBase}/report.csv) — RFC-4180 CSV spreadsheet export`,
     '',
     README_END,
   ].join('\n');

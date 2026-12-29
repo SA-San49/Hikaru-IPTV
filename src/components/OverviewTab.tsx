@@ -1,4 +1,5 @@
-import { ArrowUpRight, Download } from 'lucide-react';
+import { ArrowUpRight, Check, Copy, Download } from 'lucide-react';
+import { useState } from 'react';
 import type { HealthReport, HealthStatus, HistoryStore } from '../core/types.ts';
 import { formatMs, formatTimestamp, STATUS_META, type DashboardTab } from '../dashboardTypes.ts';
 import { StatusIndicator } from './ChannelPrimitives.tsx';
@@ -11,6 +12,22 @@ interface OverviewTabProps {
   staticPagesMode: boolean;
 }
 
+function getCopyableFileUrl(filename: string, staticPagesMode: boolean): string {
+  if (staticPagesMode && typeof window !== 'undefined') {
+    const match = window.location.hostname.match(/^([^.]+)\.github\.io$/i);
+    if (match) {
+      const owner = match[1];
+      const repo = window.location.pathname.split('/').filter(Boolean)[0] || 'Hikaru-IPTV';
+      return `https://raw.githubusercontent.com/${owner}/${repo}/main/generated/${filename}`;
+    }
+    return `${window.location.origin}/generated/${filename}`;
+  }
+  if (typeof window !== 'undefined') {
+    return `${window.location.origin}/generated/${filename}`;
+  }
+  return `./generated/${filename}`;
+}
+
 export function OverviewTab({
   report,
   history,
@@ -18,8 +35,14 @@ export function OverviewTab({
   onNavigate,
   staticPagesMode,
 }: OverviewTabProps) {
+  const [copiedFile, setCopiedFile] = useState<string | null>(null);
   const s = report.summary;
   const pct = (value: number) => (s.total > 0 ? ((value / s.total) * 100).toFixed(1) : '0.0');
+
+  const workingCount = s.workingPlaylistCount ?? s.working + s.slow;
+  const inconsistentCount = s.inconsistentPlaylistCount ?? s.inconclusive + s.unstable;
+  const unavailableCount = s.unavailablePlaylistCount ?? s.unavailable;
+  const allCount = s.allPlaylistCount ?? s.total;
 
   const kpis: Array<{ label: string; value: number; status?: HealthStatus; hint: string }> = [
     { label: 'Total Channels', value: s.total, hint: 'All parsed entries' },
@@ -57,26 +80,62 @@ export function OverviewTab({
 
   const downloads = [
     {
-      name: 'playlist.m3u',
-      detail: `${s.healthyPlaylistCount} healthy channels · metadata preserved`,
-      href: staticPagesMode ? './generated/playlist.m3u' : '/api/files/playlist.m3u?download=1',
+      name: 'Hikaru-IPTV(Working).m3u',
+      label: 'Hikaru-IPTV(Working)',
+      detail: `${workingCount.toLocaleString('en-US')} channels · WORKING + SLOW`,
+      href: staticPagesMode
+        ? './generated/Hikaru-IPTV(Working).m3u'
+        : `/api/files/${encodeURIComponent('Hikaru-IPTV(Working).m3u')}?download=1`,
     },
     {
-      name: 'full-playlist.m3u',
-      detail: `${s.total} total channels · original order & attributes`,
-      href: staticPagesMode ? './generated/full-playlist.m3u' : '/api/files/full-playlist.m3u?download=1',
+      name: 'Hikaru-IPTV(All).m3u',
+      label: 'Hikaru-IPTV(All)',
+      detail: `${allCount.toLocaleString('en-US')} channels · all entries, lossless metadata`,
+      href: staticPagesMode
+        ? './generated/Hikaru-IPTV(All).m3u'
+        : `/api/files/${encodeURIComponent('Hikaru-IPTV(All).m3u')}?download=1`,
+    },
+    {
+      name: 'Hikaru-IPTV(Inconsistent).m3u',
+      label: 'Hikaru-IPTV(Inconsistent)',
+      detail: `${inconsistentCount.toLocaleString('en-US')} channels · INCONCLUSIVE + UNSTABLE`,
+      href: staticPagesMode
+        ? './generated/Hikaru-IPTV(Inconsistent).m3u'
+        : `/api/files/${encodeURIComponent('Hikaru-IPTV(Inconsistent).m3u')}?download=1`,
+    },
+    {
+      name: 'Hikaru-IPTV(Unavailable).m3u',
+      label: 'Hikaru-IPTV(Unavailable)',
+      detail: `${unavailableCount.toLocaleString('en-US')} channels · failed media check`,
+      href: staticPagesMode
+        ? './generated/Hikaru-IPTV(Unavailable).m3u'
+        : `/api/files/${encodeURIComponent('Hikaru-IPTV(Unavailable).m3u')}?download=1`,
     },
     {
       name: 'health.json',
-      detail: 'Structured channel metrics & regional results',
+      label: 'health.json',
+      detail: 'Structured channel metrics & probe codecs',
       href: staticPagesMode ? './generated/health.json' : '/api/files/health.json?download=1',
     },
     {
       name: 'report.csv',
+      label: 'report.csv',
       detail: 'RFC-4180 spreadsheet export',
       href: staticPagesMode ? './generated/report.csv' : '/api/files/report.csv?download=1',
     },
   ];
+
+  const handleCopyUrl = async (filename: string) => {
+    try {
+      await navigator.clipboard.writeText(getCopyableFileUrl(filename, staticPagesMode));
+      setCopiedFile(filename);
+      setTimeout(() => {
+        setCopiedFile((prev) => (prev === filename ? null : prev));
+      }, 1800);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts.
+    }
+  };
 
   return (
     <div className="space-y-8">
@@ -271,24 +330,49 @@ export function OverviewTab({
               </button>
             </div>
             <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {downloads.map((item) => (
-                <a
-                  key={item.name}
-                  href={item.href}
-                  download={item.name}
-                  className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-mono font-medium text-slate-900 dark:text-slate-100">
-                      {item.name}
+              {downloads.map((item) => {
+                const isCopied = copiedFile === item.name;
+                return (
+                  <div
+                    key={item.name}
+                    className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-mono font-medium text-slate-900 dark:text-slate-100 truncate">
+                        {item.label}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {item.detail}
+                      </div>
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      {item.detail}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyUrl(item.name)}
+                        title={`Copy URL for ${item.name}`}
+                        aria-label={`Copy URL for ${item.name}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+                      >
+                        {isCopied ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>{isCopied ? 'Copied' : 'Copy'}</span>
+                      </button>
+                      <a
+                        href={item.href}
+                        download={item.name}
+                        title={`Download ${item.name}`}
+                        aria-label={`Download ${item.name}`}
+                        className="inline-flex items-center justify-center p-1.5 rounded-md border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      </a>
                     </div>
                   </div>
-                  <Download className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-                </a>
-              ))}
+                );
+              })}
             </div>
           </div>
 

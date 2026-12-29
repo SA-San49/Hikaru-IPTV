@@ -93,16 +93,16 @@ jobs:
           HIKARU_PRIMARY_REGION: ${{ vars.HIKARU_PRIMARY_REGION || 'us' }}
           HIKARU_CONCURRENCY: ${{ inputs.concurrency || vars.HIKARU_CONCURRENCY || '32' }}
           HIKARU_MAX_PER_HOST: ${{ vars.HIKARU_MAX_PER_HOST || '3' }}
-          HIKARU_CONNECT_TIMEOUT_MS: ${{ vars.HIKARU_CONNECT_TIMEOUT_MS || '5000' }}
-          HIKARU_STREAM_TIMEOUT_MS: ${{ vars.HIKARU_STREAM_TIMEOUT_MS || '7000' }}
+          HIKARU_CONNECT_TIMEOUT_MS: ${{ vars.HIKARU_CONNECT_TIMEOUT_MS || '6500' }}
+          HIKARU_STREAM_TIMEOUT_MS: ${{ vars.HIKARU_STREAM_TIMEOUT_MS || '8000' }}
           HIKARU_RETRIES: ${{ vars.HIKARU_RETRIES || '1' }}
           HIKARU_BACKOFF_BASE_MS: ${{ vars.HIKARU_BACKOFF_BASE_MS || '250' }}
           HIKARU_RATE_LIMIT_MS: ${{ vars.HIKARU_RATE_LIMIT_MS || '15' }}
-          HIKARU_SLOW_THRESHOLD_MS: ${{ vars.HIKARU_SLOW_THRESHOLD_MS || '2500' }}
+          HIKARU_SLOW_THRESHOLD_MS: ${{ vars.HIKARU_SLOW_THRESHOLD_MS || '3500' }}
           HIKARU_FFPROBE_MODE: ${{ inputs.ffprobe_mode || vars.HIKARU_FFPROBE_MODE || 'fallback' }}
           HIKARU_USE_FFPROBE: ${{ vars.HIKARU_USE_FFPROBE || 'true' }}
           HIKARU_MAX_RUNTIME_MINUTES: '54'
-          HIKARU_INCLUDE_SLOW: ${{ vars.HIKARU_INCLUDE_SLOW || 'false' }}
+          HIKARU_INCLUDE_SLOW: ${{ vars.HIKARU_INCLUDE_SLOW || 'true' }}
           HIKARU_INCLUDE_REGION_RESTRICTED: ${{ vars.HIKARU_INCLUDE_REGION_RESTRICTED || 'false' }}
           HIKARU_REGIONAL_ENDPOINTS_JSON: ${{ secrets.HIKARU_REGIONAL_ENDPOINTS_JSON }}
           HIKARU_REGIONAL_AUTH_TOKEN: ${{ secrets.HIKARU_REGIONAL_AUTH_TOKEN }}
@@ -161,11 +161,11 @@ jobs:
           fi
           echo "hash=${PREV_HASH}" >> "$GITHUB_OUTPUT"
 
-      - name: Merge shards into playlist.m3u, full-playlist.m3u, health.json, report.csv & README.md
+      - name: Merge shards into all 4 named M3U playlists, health.json, report.csv & README.md
         env:
           IPTV_SOURCE_URL: ${{ secrets.IPTV_SOURCE_URL || vars.IPTV_SOURCE_URL || 'https://iptv-org.github.io/iptv/index.m3u' }}
           HIKARU_PRIMARY_REGION: ${{ vars.HIKARU_PRIMARY_REGION || 'us' }}
-          HIKARU_INCLUDE_SLOW: ${{ vars.HIKARU_INCLUDE_SLOW || 'false' }}
+          HIKARU_INCLUDE_SLOW: ${{ vars.HIKARU_INCLUDE_SLOW || 'true' }}
           HIKARU_INCLUDE_REGION_RESTRICTED: ${{ vars.HIKARU_INCLUDE_REGION_RESTRICTED || 'false' }}
         run: |
           npx tsx scripts/merge-shards.ts \
@@ -194,7 +194,15 @@ jobs:
         run: |
           git config user.name "hikaru-iptv-bot[bot]"
           git config user.email "hikaru-iptv-bot[bot]@users.noreply.github.com"
-          git add generated/playlist.m3u generated/full-playlist.m3u generated/health.json generated/report.csv \
+          git add "generated/Hikaru-IPTV(Working).m3u" \
+                  "generated/Hikaru-IPTV(All).m3u" \
+                  "generated/Hikaru-IPTV(Inconsistent).m3u" \
+                  "generated/Hikaru-IPTV(Unavailable).m3u" \
+                  generated/playlist.m3u generated/full-playlist.m3u generated/health.json generated/report.csv \
+                  "public/generated/Hikaru-IPTV(Working).m3u" \
+                  "public/generated/Hikaru-IPTV(All).m3u" \
+                  "public/generated/Hikaru-IPTV(Inconsistent).m3u" \
+                  "public/generated/Hikaru-IPTV(Unavailable).m3u" \
                   public/generated/playlist.m3u public/generated/full-playlist.m3u public/generated/health.json public/generated/report.csv \
                   data/history.json README.md
           if ! git diff --cached --quiet; then

@@ -87,7 +87,7 @@ async function main() {
   const repoSlug = parseArg(args, '--repo-slug') ?? process.env.GITHUB_REPOSITORY;
 
   const includeSlowInHealthyPlaylist =
-    (process.env.HIKARU_INCLUDE_SLOW ?? 'false').toLowerCase() === 'true';
+    (process.env.HIKARU_INCLUDE_SLOW ?? 'true').toLowerCase() === 'true';
   const includeRegionRestrictedInHealthyPlaylist =
     (process.env.HIKARU_INCLUDE_REGION_RESTRICTED ?? 'false').toLowerCase() === 'true';
 
@@ -170,7 +170,9 @@ async function main() {
   console.log(
     `Totals: Total=${s.total} WORKING=${s.working} SLOW=${s.slow} UNSTABLE=${s.unstable} ` +
       `REGION_RESTRICTED=${s.regionRestricted} UNAVAILABLE=${s.unavailable} INCONCLUSIVE=${s.inconclusive} ` +
-      `playlist.m3u=${s.healthyPlaylistCount}`
+      `WorkingM3U=${s.workingPlaylistCount ?? s.working + s.slow} ` +
+      `InconsistentM3U=${s.inconsistentPlaylistCount ?? s.inconclusive + s.unstable} ` +
+      `UnavailableM3U=${s.unavailablePlaylistCount ?? s.unavailable}`
   );
   console.log(`Content hash: ${artifacts.contentHash} (changed=${changed}, readmeUpdated=${readmeUpdated})`);
 }

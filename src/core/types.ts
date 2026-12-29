@@ -76,7 +76,7 @@ export interface ParsedPlaylist {
 }
 
 export interface MediaProbeInfo {
-  method: 'hls' | 'mpeg-ts' | 'container' | 'ffprobe' | 'none';
+  method: 'hls' | 'dash' | 'mpeg-ts' | 'container' | 'ffprobe' | 'none';
   mediaDataReceived: boolean;
   bytesSampled: number;
   contentType: string | null;
@@ -176,6 +176,10 @@ export interface HealthSummaryCounts {
   unavailable: number;
   inconclusive: number;
   healthyPlaylistCount: number;
+  allPlaylistCount?: number;
+  workingPlaylistCount?: number;
+  inconsistentPlaylistCount?: number;
+  unavailablePlaylistCount?: number;
   redactedUrlCount: number;
   avgResponseTimeMs: number | null;
   medianResponseTimeMs: number | null;

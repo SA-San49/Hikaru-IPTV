@@ -15,6 +15,22 @@ const HISTORY_PATH = path.join(ROOT_DIR, 'data', 'history.json');
 const README_PATH = path.join(ROOT_DIR, 'README.md');
 
 const ALLOWED_DOWNLOAD_FILES: Record<string, { filePath: string; contentType: string }> = {
+  'Hikaru-IPTV(Working).m3u': {
+    filePath: path.join(GENERATED_DIR, 'Hikaru-IPTV(Working).m3u'),
+    contentType: 'audio/x-mpegurl; charset=utf-8',
+  },
+  'Hikaru-IPTV(All).m3u': {
+    filePath: path.join(GENERATED_DIR, 'Hikaru-IPTV(All).m3u'),
+    contentType: 'audio/x-mpegurl; charset=utf-8',
+  },
+  'Hikaru-IPTV(Inconsistent).m3u': {
+    filePath: path.join(GENERATED_DIR, 'Hikaru-IPTV(Inconsistent).m3u'),
+    contentType: 'audio/x-mpegurl; charset=utf-8',
+  },
+  'Hikaru-IPTV(Unavailable).m3u': {
+    filePath: path.join(GENERATED_DIR, 'Hikaru-IPTV(Unavailable).m3u'),
+    contentType: 'audio/x-mpegurl; charset=utf-8',
+  },
   'playlist.m3u': {
     filePath: path.join(GENERATED_DIR, 'playlist.m3u'),
     contentType: 'audio/x-mpegurl; charset=utf-8',
@@ -266,7 +282,7 @@ async function createApp() {
           maxBytesPerProbe: 64 * 1024,
           useFfprobe: mode === 'fixture' ? false : body.useFfprobe !== false,
           maxChannels: clamp(body.maxChannels, 0, 500, mode === 'remote' ? 40 : 0),
-          includeSlowInHealthyPlaylist: Boolean(body.includeSlowInHealthyPlaylist),
+          includeSlowInHealthyPlaylist: body.includeSlowInHealthyPlaylist !== false,
           includeRegionRestrictedInHealthyPlaylist: false,
           allowLocalNetwork: mode === 'fixture',
           regionalEndpoints: parseRegionalEndpointsEnv(process.env.HIKARU_REGIONAL_ENDPOINTS_JSON),
@@ -405,11 +421,34 @@ async function createApp() {
       const repoInfo = (await repoResp.json()) as { default_branch?: string };
       const defaultBranch = repoInfo.default_branch || 'main';
 
+      // Preserve live remote scan outputs on GitHub when the local workspace only contains a fixture report.
+      const localReport = await readJsonSafe<HealthReport>(path.join(GENERATED_DIR, 'health.json'));
+      const preserveRemoteDataOption = (req.body as { preserveRemoteData?: boolean } | undefined)?.preserveRemoteData;
+      let preserveRemoteData = false;
+      let readmeReport: HealthReport | null = localReport;
+
+      if (!createdRepo && preserveRemoteDataOption !== false && localReport?.sourceKind !== 'remote') {
+        try {
+          const remoteHealthResp = await fetch(
+            `https://raw.githubusercontent.com/${repoSlug}/${encodeURIComponent(defaultBranch)}/generated/health.json`,
+            { signal: AbortSignal.timeout(8000) }
+          );
+          if (remoteHealthResp.ok) {
+            const remoteReport = (await remoteHealthResp.json()) as HealthReport;
+            if (remoteReport?.sourceKind === 'remote' && Array.isArray(remoteReport.channels)) {
+              preserveRemoteData = true;
+              readmeReport = remoteReport;
+            }
+          }
+        } catch {
+          // If remote report cannot be read, fall back cleanly to local report.
+        }
+      }
+
       // Refresh README status links with the real GitHub raw & Pages URLs before publishing.
-      const report = await readJsonSafe<HealthReport>(path.join(GENERATED_DIR, 'health.json'));
-      if (report) {
+      if (readmeReport) {
         const { updateReadmeStatus } = await import('./src/core/outputs.ts');
-        await updateReadmeStatus(README_PATH, report, repoSlug);
+        await updateReadmeStatus(README_PATH, readmeReport, repoSlug);
       }
 
       // Collect standalone repository files strictly excluding secrets, lockfiles, node_modules, dist, .git.
@@ -420,14 +459,22 @@ async function createApp() {
       async function walk(dir: string, prefix: string) {
         const entries = await fs.readdir(dir, { withFileTypes: true });
         for (const entry of entries) {
+          const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
+          if (
+            preserveRemoteData &&
+            (relPath === 'generated' ||
+              relPath === 'public/generated' ||
+              relPath === 'data/history.json')
+          ) {
+            continue;
+          }
           if (entry.isDirectory()) {
             if (SKIP_DIRS.has(entry.name)) continue;
-            await walk(path.join(dir, entry.name), prefix ? `${prefix}/${entry.name}` : entry.name);
+            await walk(path.join(dir, entry.name), relPath);
           } else if (entry.isFile()) {
-            if (SKIP_FILES.has(entry.name) || entry.name.startsWith('.env.') && entry.name !== '.env.example') {
+            if (SKIP_FILES.has(entry.name) || (entry.name.startsWith('.env.') && entry.name !== '.env.example')) {
               continue;
             }
-            const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
             const fullPath = path.join(dir, entry.name);
             const buf = await fs.readFile(fullPath);
             collected.push({ relPath, content: buf });
@@ -601,7 +648,12 @@ async function createApp() {
         pagesEnabled,
         pagesUrl,
         scanDispatched,
+        preservedRemoteData: preserveRemoteData,
         rawUrls: {
+          workingPlaylistM3u: `https://raw.githubusercontent.com/${repoSlug}/${defaultBranch}/generated/Hikaru-IPTV(Working).m3u`,
+          allPlaylistM3u: `https://raw.githubusercontent.com/${repoSlug}/${defaultBranch}/generated/Hikaru-IPTV(All).m3u`,
+          inconsistentPlaylistM3u: `https://raw.githubusercontent.com/${repoSlug}/${defaultBranch}/generated/Hikaru-IPTV(Inconsistent).m3u`,
+          unavailablePlaylistM3u: `https://raw.githubusercontent.com/${repoSlug}/${defaultBranch}/generated/Hikaru-IPTV(Unavailable).m3u`,
           playlistM3u: `https://raw.githubusercontent.com/${repoSlug}/${defaultBranch}/generated/playlist.m3u`,
           fullPlaylistM3u: `https://raw.githubusercontent.com/${repoSlug}/${defaultBranch}/generated/full-playlist.m3u`,
           healthJson: `https://raw.githubusercontent.com/${repoSlug}/${defaultBranch}/generated/health.json`,
