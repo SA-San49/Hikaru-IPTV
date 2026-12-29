@@ -47,6 +47,7 @@ const REPO_TEMPLATE_FILES = [
   'docs/RESEARCH.md',
   'docs/CONFIGURATION.md',
   'scripts/cli.ts',
+  'scripts/merge-shards.ts',
   'scripts/check-region.ts',
   '.env.example',
 ];

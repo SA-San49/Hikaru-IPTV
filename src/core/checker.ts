@@ -42,6 +42,7 @@ export function detectMediaSignature(
 
   const headText = new TextDecoder('utf-8', { fatal: false })
     .decode(chunk.subarray(0, Math.min(chunk.byteLength, 512)))
+    .replace(/^\uFEFF/, '')
     .trimStart();
 
   // Reject obvious HTML/error responses disguised as HTTP 200.
@@ -82,15 +83,12 @@ export function detectMediaSignature(
     return { isMedia: true, kind: 'container' };
   }
 
-  // MP4 / fMP4 / MOV box: "ftyp" at offset 4
-  if (
-    chunk.byteLength >= 8 &&
-    chunk[4] === 0x66 &&
-    chunk[5] === 0x74 &&
-    chunk[6] === 0x79 &&
-    chunk[7] === 0x70
-  ) {
-    return { isMedia: true, kind: 'container' };
+  // MP4 / fMP4 / MOV box: "ftyp", "styp", or "moof" at offset 4
+  if (chunk.byteLength >= 8) {
+    const boxType = String.fromCharCode(chunk[4], chunk[5], chunk[6], chunk[7]);
+    if (boxType === 'ftyp' || boxType === 'styp' || boxType === 'moof' || boxType === 'sidx') {
+      return { isMedia: true, kind: 'container' };
+    }
   }
 
   // WebM / Matroska EBML header: 1A 45 DF A3
@@ -115,6 +113,20 @@ export function detectMediaSignature(
     return { isMedia: true, kind: 'container' };
   }
 
+  // ID3 tag header (common in HLS AAC audio-only segments and shoutcast/icecast streams)
+  if (chunk.byteLength >= 3 && chunk[0] === 0x49 && chunk[1] === 0x44 && chunk[2] === 0x33) {
+    return { isMedia: true, kind: 'container' };
+  }
+
+  // ADTS AAC frame sync (0xFF 0xF1 or 0xFF 0xF9) or MP3 frame sync (0xFF 0xFB / 0xFA)
+  if (
+    chunk.byteLength >= 2 &&
+    chunk[0] === 0xff &&
+    (chunk[1] === 0xf1 || chunk[1] === 0xf9 || chunk[1] === 0xfb || chunk[1] === 0xfa)
+  ) {
+    return { isMedia: true, kind: 'container' };
+  }
+
   // Known binary video/audio MIME types with substantial non-text bytes
   if (
     (lowerCt.startsWith('video/') ||
@@ -132,10 +144,17 @@ export function detectMediaSignature(
 }
 
 /**
+ * Returns true if the HLS manifest is a master/multivariant playlist referencing variant streams.
+ */
+export function isHlsMasterPlaylist(manifestText: string): boolean {
+  return /#EXT-X-STREAM-INF:/i.test(manifestText);
+}
+
+/**
  * Extracts the first playable media or nested variant URL from an HLS playlist body.
  */
 export function extractFirstHlsUri(manifestText: string, baseUrl: string): string | null {
-  const lines = manifestText.split(/\r?\n/);
+  const lines = manifestText.replace(/^\uFEFF/, '').split(/\r?\n/);
   for (const raw of lines) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
@@ -272,6 +291,37 @@ async function readSampleBytes(
   return merged;
 }
 
+async function fetchWithSafeRedirects(
+  initialUrl: string,
+  allowLocalNetwork: boolean,
+  signal: AbortSignal,
+  maxRedirects = 3
+): Promise<{ response: Response; finalUrl: string }> {
+  let currentUrl = validateExternalUrl(initialUrl, allowLocalNetwork).toString();
+  let response = await fetch(currentUrl, {
+    method: 'GET',
+    redirect: 'manual',
+    headers: { 'User-Agent': 'Hikaru-IPTV-Monitor/1.0', Accept: '*/*' },
+    signal,
+  });
+
+  let redirects = 0;
+  while (response.status >= 300 && response.status < 400 && redirects < maxRedirects) {
+    const loc = response.headers.get('location');
+    if (!loc) break;
+    currentUrl = validateExternalUrl(new URL(loc, currentUrl).toString(), allowLocalNetwork).toString();
+    redirects++;
+    response = await fetch(currentUrl, {
+      method: 'GET',
+      redirect: 'manual',
+      headers: { 'User-Agent': 'Hikaru-IPTV-Monitor/1.0', Accept: '*/*' },
+      signal,
+    });
+  }
+
+  return { response, finalUrl: currentUrl };
+}
+
 /**
  * Executes a single channel availability + media probe attempt.
  */
@@ -348,32 +398,14 @@ export async function probeChannelOnce(
   let timeToFirstByteMs: number | null = null;
 
   try {
-    let response = await fetch(targetUrl.toString(), {
-      method: 'GET',
-      redirect: 'manual',
-      headers: {
-        'User-Agent': 'Hikaru-IPTV-Monitor/1.0',
-        Accept: '*/*',
-      },
-      signal: connectController.signal,
-    });
-
-    // Follow up to 3 validated redirects safely.
-    let currentUrl = targetUrl.toString();
-    let redirects = 0;
-    while (response.status >= 300 && response.status < 400 && redirects < 3) {
-      const loc = response.headers.get('location');
-      if (!loc) break;
-      const nextUrl = validateExternalUrl(new URL(loc, currentUrl).toString(), config.allowLocalNetwork).toString();
-      currentUrl = nextUrl;
-      redirects++;
-      response = await fetch(currentUrl, {
-        method: 'GET',
-        redirect: 'manual',
-        headers: { 'User-Agent': 'Hikaru-IPTV-Monitor/1.0', Accept: '*/*' },
-        signal: connectController.signal,
-      });
-    }
+    const fetched = await fetchWithSafeRedirects(
+      targetUrl.toString(),
+      config.allowLocalNetwork,
+      connectController.signal,
+      3
+    );
+    const response = fetched.response;
+    const currentUrl = fetched.finalUrl;
 
     clearTimeout(connectTimer);
     connectLatencyMs = Date.now() - startedAt;
@@ -425,73 +457,80 @@ export async function probeChannelOnce(
         segmentChecked: false,
       };
 
-      // If it's an HLS playlist, validate that it references a reachable nested playlist/segment
+      // If it's an HLS playlist, validate recursively (master -> variant -> actual media segment).
       if (detection.kind === 'hls') {
-        const text = new TextDecoder('utf-8').decode(sample);
-        const firstUri = extractFirstHlsUri(text, currentUrl);
-        if (!firstUri) {
-          return {
-            attempt: attemptNumber,
-            timestamp,
-            connected: true,
-            httpStatus,
-            connectLatencyMs,
-            timeToFirstByteMs,
-            totalDurationMs: Date.now() - startedAt,
-            mediaReceived: false,
-            accessible: false,
-            errorCode: 'EMPTY_HLS',
-            errorMessage: 'HLS playlist returned HTTP 200 but contains no media segments',
-            probe: { ...probe, mediaDataReceived: false },
-          };
-        }
+        let manifestText = new TextDecoder('utf-8').decode(sample);
+        let manifestUrl = currentUrl;
+        let segmentVerified = false;
+        let segErrorCode: string | null = null;
+        let segErrorMsg: string | null = null;
+        let segHttpStatus = httpStatus;
 
-        const safeChild = validateExternalUrl(firstUri, config.allowLocalNetwork).toString();
-        const segResp = await fetch(safeChild, {
-          method: 'GET',
-          headers: { 'User-Agent': 'Hikaru-IPTV-Monitor/1.0' },
-          signal: connectController.signal,
-        });
-        if (!segResp.ok) {
-          return {
-            attempt: attemptNumber,
-            timestamp,
-            connected: true,
-            httpStatus: segResp.status,
-            connectLatencyMs,
-            timeToFirstByteMs,
-            totalDurationMs: Date.now() - startedAt,
-            mediaReceived: false,
-            accessible: false,
-            errorCode: 'HLS_SEGMENT_FAIL',
-            errorMessage: `HLS segment returned HTTP ${segResp.status}`,
-            probe: { ...probe, mediaDataReceived: false, segmentChecked: true },
-          };
-        }
-
-        const segSample = await readSampleBytes(segResp, Math.min(config.maxBytesPerProbe, 64 * 1024), () => {
-          if (timeToFirstByteMs === null) {
-            timeToFirstByteMs = Date.now() - startedAt;
+        for (let depth = 0; depth < 2; depth++) {
+          const nextUri = extractFirstHlsUri(manifestText, manifestUrl);
+          if (!nextUri) {
+            segErrorCode = 'EMPTY_HLS';
+            segErrorMsg =
+              depth === 0
+                ? 'HLS playlist returned HTTP 200 but contains no variants or media segments'
+                : 'Nested HLS variant playlist contains no media segments';
+            break;
           }
-        });
-        const segDetect = detectMediaSignature(segSample, segResp.headers.get('content-type'));
-        probe.segmentChecked = true;
-        probe.bytesSampled += segSample.byteLength;
-        probe.mediaDataReceived = segDetect.isMedia;
 
-        if (!segDetect.isMedia) {
+          const childFetch = await fetchWithSafeRedirects(
+            nextUri,
+            config.allowLocalNetwork,
+            connectController.signal,
+            2
+          );
+          const segResp = childFetch.response;
+          probe.segmentChecked = true;
+          if (!segResp.ok) {
+            segHttpStatus = segResp.status;
+            segErrorCode = depth === 0 && isHlsMasterPlaylist(manifestText) ? 'HLS_VARIANT_FAIL' : 'HLS_SEGMENT_FAIL';
+            segErrorMsg = `${depth === 0 && isHlsMasterPlaylist(manifestText) ? 'HLS variant' : 'HLS segment'} returned HTTP ${segResp.status}`;
+            break;
+          }
+
+          const segSample = await readSampleBytes(segResp, Math.min(config.maxBytesPerProbe, 64 * 1024), () => {
+            if (timeToFirstByteMs === null) {
+              timeToFirstByteMs = Date.now() - startedAt;
+            }
+          });
+          probe.bytesSampled += segSample.byteLength;
+          const segDetect = detectMediaSignature(segSample, segResp.headers.get('content-type'));
+
+          if (segDetect.kind === 'hls' && depth === 0) {
+            // Followed master -> variant playlist; recurse once to verify an actual media segment.
+            manifestText = new TextDecoder('utf-8').decode(segSample);
+            manifestUrl = childFetch.finalUrl;
+            continue;
+          }
+
+          if (segDetect.isMedia && segDetect.kind !== 'hls') {
+            segmentVerified = true;
+            break;
+          }
+
+          segErrorCode = 'NO_MEDIA_DATA';
+          segErrorMsg = 'HLS segment returned HTTP 200 without recognizable media data';
+          break;
+        }
+
+        probe.mediaDataReceived = segmentVerified;
+        if (!segmentVerified) {
           return {
             attempt: attemptNumber,
             timestamp,
             connected: true,
-            httpStatus,
+            httpStatus: segHttpStatus,
             connectLatencyMs,
             timeToFirstByteMs,
             totalDurationMs: Date.now() - startedAt,
             mediaReceived: false,
             accessible: false,
-            errorCode: 'NO_MEDIA_DATA',
-            errorMessage: 'HLS segment returned HTTP 200 without recognizable media data',
+            errorCode: segErrorCode ?? 'NO_MEDIA_DATA',
+            errorMessage: segErrorMsg ?? 'HLS stream could not verify a playable media segment',
             probe,
           };
         }
@@ -516,8 +555,18 @@ export async function probeChannelOnce(
       }
 
       // Optional deeper validation using ffprobe when enabled and installed.
-      if (config.useFfprobe && (await isFfprobeAvailable())) {
-        const ff = await probeWithFfprobe(currentUrl, Math.min(config.streamTimeoutMs, 6000), connectController.signal);
+      const ffprobeMode = config.ffprobeMode ?? (config.useFfprobe ? 'always' : 'off');
+      const shouldRunFfprobe =
+        config.useFfprobe &&
+        ffprobeMode !== 'off' &&
+        (ffprobeMode === 'always' || (ffprobeMode === 'fallback' && !probe.segmentChecked && probe.method === 'container'));
+
+      if (shouldRunFfprobe && (await isFfprobeAvailable())) {
+        const ff = await probeWithFfprobe(
+          currentUrl,
+          Math.min(config.streamTimeoutMs, 4000),
+          connectController.signal
+        );
         if (ff.ok) {
           probe.method = 'ffprobe';
           probe.codecVideo = ff.codecVideo;
@@ -643,9 +692,14 @@ export async function probeChannelWithRetries(
       break;
     }
 
-    // Don't waste retries on invalid URL or permanent 404/410 if not retrying?
-    // Keep retrying on 5xx, timeouts, network errors, and transient 403/429.
-    const isPermanent = result.errorCode === 'INVALID_URL' || result.httpStatus === 404 || result.httpStatus === 410;
+    // Skip wasteful retries on deterministic permanent failures.
+    const isPermanent =
+      result.errorCode === 'INVALID_URL' ||
+      result.errorCode === 'NO_MEDIA_DATA' ||
+      result.errorCode === 'EMPTY_HLS' ||
+      result.httpStatus === 400 ||
+      result.httpStatus === 404 ||
+      result.httpStatus === 410;
     if (isPermanent || attempt === totalAllowed) {
       break;
     }
@@ -659,8 +713,9 @@ export async function probeChannelWithRetries(
 }
 
 /**
- * Simple rate-limited concurrency pool to test channels without overwhelming
- * IPTV providers or CI runners.
+ * High-throughput rate-limited concurrency pool with optional per-host throttling
+ * and graceful deadline cutoff so huge global playlists complete fast without
+ * overwhelming any single broadcaster or losing progress on time limits.
  */
 export async function runWithConcurrency<T, R>(
   items: T[],
@@ -669,12 +724,17 @@ export async function runWithConcurrency<T, R>(
   worker: (item: T, index: number) => Promise<R>,
   options?: {
     signal?: AbortSignal;
+    maxPerHost?: number;
+    getKey?: (item: T) => string;
+    deadlineAtMs?: number;
     onProgress?: (completed: number, total: number, result: R) => void;
   }
 ): Promise<R[]> {
   const limit = Math.max(1, Math.min(concurrency, items.length || 1));
+  const maxPerHost = Math.max(1, options?.maxPerHost ?? limit);
   const results = new Array<R>(items.length);
-  let nextIndex = 0;
+  const pending = items.map((_, i) => i);
+  const activePerKey = new Map<string, number>();
   let completed = 0;
   let lastLaunchAt = 0;
 
@@ -688,17 +748,53 @@ export async function runWithConcurrency<T, R>(
     }
   }
 
+  function claimNextIndex(): number | 'empty' | 'busy' {
+    if (pending.length === 0) return 'empty';
+    if (!options?.getKey || maxPerHost >= limit) {
+      return pending.shift()!;
+    }
+    for (let i = 0; i < pending.length; i++) {
+      const idx = pending[i];
+      const key = options.getKey(items[idx]);
+      if ((activePerKey.get(key) ?? 0) < maxPerHost) {
+        pending.splice(i, 1);
+        activePerKey.set(key, (activePerKey.get(key) ?? 0) + 1);
+        return idx;
+      }
+    }
+    return 'busy';
+  }
+
+  function releaseKey(idx: number) {
+    if (!options?.getKey || maxPerHost >= limit) return;
+    const key = options.getKey(items[idx]);
+    const next = (activePerKey.get(key) ?? 1) - 1;
+    if (next <= 0) activePerKey.delete(key);
+    else activePerKey.set(key, next);
+  }
+
   const runners = Array.from({ length: limit }, async () => {
     while (true) {
       if (options?.signal?.aborted) return;
-      const idx = nextIndex++;
-      if (idx >= items.length) return;
-      await waitRateSlot();
-      if (options?.signal?.aborted) return;
-      const res = await worker(items[idx], idx);
-      results[idx] = res;
-      completed++;
-      options?.onProgress?.(completed, items.length, res);
+      if (options?.deadlineAtMs && Date.now() >= options.deadlineAtMs) return;
+
+      const next = claimNextIndex();
+      if (next === 'empty') return;
+      if (next === 'busy') {
+        await sleepWithAbort(25, options?.signal);
+        continue;
+      }
+
+      try {
+        await waitRateSlot();
+        if (options?.signal?.aborted) return;
+        const res = await worker(items[next], next);
+        results[next] = res;
+        completed++;
+        options?.onProgress?.(completed, items.length, res);
+      } finally {
+        releaseKey(next);
+      }
     }
   });
 

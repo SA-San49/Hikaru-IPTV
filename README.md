@@ -105,7 +105,7 @@ npm run scan -- --out-dir generated --mirror-public --update-readme
    - `IPTV_SOURCE_URL` (Secret if private, Variable if public; defaults to `https://iptv-org.github.io/iptv/index.m3u`).
    - `HIKARU_REGIONAL_ENDPOINTS_JSON` / `HIKARU_REGIONAL_AUTH_TOKEN` (optional authorized regional runners).
 5. Install the **CodeRabbit** and **Sourcery AI** GitHub Apps on the `Hikaru-IPTV` repository so PRs automatically use `.coderabbit.yaml` and `.sourcery.yaml`.
-6. Trigger **Actions → Scheduled IPTV Health Scan → Run workflow** to publish the first automated scan. Subsequent runs execute automatically every 6 hours (`0 */6 * * *`).
+6. Trigger **Actions → Scheduled IPTV Health Scan → Run workflow** to publish a full 6-shard scan immediately (or select a single shard `0`–`5`). Subsequent runs execute automatically every 6 hours starting at **00:00 UTC** (`00:00`, `06:00`, `12:00`, `18:00` UTC), splitting the playlist across **6 parallel 60-minute jobs** (`32` workers/job, `3` max per host) and merging every completed shard cleanly into `generated/playlist.m3u`, `generated/full-playlist.m3u`, `generated/health.json`, `generated/report.csv`, and `README.md`.
 
 ## License
 

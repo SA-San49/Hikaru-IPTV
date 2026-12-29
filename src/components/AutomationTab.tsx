@@ -283,7 +283,7 @@ export function AutomationTab({
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-slate-500 dark:text-slate-400">Scheduled Workflow</dt>
-                <dd className="font-mono text-slate-900 dark:text-slate-100">0 */6 * * * (every 6h)</dd>
+                <dd className="font-mono text-slate-900 dark:text-slate-100">0 0,6,12,18 * * * (6 shards)</dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-slate-500 dark:text-slate-400">CodeRabbit Review</dt>

@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { detectMediaSignature } from '../src/core/checker.ts';
+import { detectMediaSignature, probeChannelOnce, runWithConcurrency } from '../src/core/checker.ts';
 import { classifyChannel } from '../src/core/classifier.ts';
 import { buildValidMpegTsBuffer, startFixtureStreamServer } from '../src/core/fixture-server.ts';
 import { parseM3U, serializeM3U } from '../src/core/m3u.ts';
@@ -14,6 +16,8 @@ import {
 } from '../src/core/outputs.ts';
 import { runHealthScan } from '../src/core/runner.ts';
 import { redactUrl, validateExternalUrl } from '../src/core/security.ts';
+import { computeShardRange, mergeShardReports, slicePlaylistShard } from '../src/core/sharding.ts';
+import type { ChannelHealthResult, ChannelRecord, ShardScanResult } from '../src/core/types.ts';
 
 test('lossless M3U parsing and round-trip serialization preserves all metadata and custom attributes', () => {
   const raw = [
@@ -274,5 +278,298 @@ test('README updater leaves file intact when markers are absent', async () => {
     assert.equal(updated, false);
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('zero-gap 6-shard partitioning covers 100% of channels with no omissions or duplicates', () => {
+  for (const total of [0, 1, 5, 6, 7, 17, 11237]) {
+    const items: ChannelRecord[] = Array.from({ length: total }, (_, i) => ({
+      id: `ch-${i}`,
+      sourceIndex: i,
+      duration: '-1',
+      attributes: [],
+      attrMap: {},
+      rawExtInf: `#EXTINF:-1,Channel ${i}`,
+      extraDirectives: [],
+      name: `Channel ${i}`,
+      url: `https://example.invalid/${i}.m3u8`,
+      publicUrl: `https://example.invalid/${i}.m3u8`,
+      hasSensitiveUrl: false,
+      tvgId: `ch.${i}`,
+      tvgName: `Channel ${i}`,
+      tvgLogo: '',
+      country: 'US',
+      language: 'English',
+      category: 'General',
+    }));
+
+    const seen: string[] = [];
+    for (let s = 0; s < 6; s++) {
+      const sliced = slicePlaylistShard(items, s, 6);
+      assert.equal(sliced.range.start, computeShardRange(total, s, 6).start);
+      seen.push(...sliced.channels.map((c) => c.id));
+    }
+
+    assert.equal(seen.length, total);
+    assert.deepEqual(
+      seen,
+      items.map((c) => c.id)
+    );
+  }
+});
+
+test('mergeShardReports merges fresh shards chronologically while preserving prior healthy channels', () => {
+  const source: ChannelRecord[] = ['a', 'b', 'c'].map((name, i) => ({
+    id: `id-${name}`,
+    sourceIndex: i,
+    duration: '-1',
+    attributes: [],
+    attrMap: {},
+    rawExtInf: `#EXTINF:-1,${name}`,
+    extraDirectives: [],
+    name,
+    url: `https://example.invalid/${name}.m3u8`,
+    publicUrl: `https://example.invalid/${name}.m3u8`,
+    hasSensitiveUrl: false,
+    tvgId: name,
+    tvgName: name,
+    tvgLogo: '',
+    country: 'US',
+    language: 'English',
+    category: 'News',
+  }));
+
+  const makeCh = (id: string, status: ChannelHealthResult['status'], ts: string): ChannelHealthResult => ({
+    id,
+    sourceIndex: 0,
+    tvgId: id,
+    name: id,
+    tvgName: id,
+    logo: '',
+    country: 'US',
+    language: 'English',
+    category: 'News',
+    publicUrl: `https://example.invalid/${id}.m3u8`,
+    hasSensitiveUrl: false,
+    status,
+    statusReason: status,
+    httpStatus: status === 'WORKING' ? 200 : 404,
+    responseTimeMs: status === 'WORKING' ? 80 : null,
+    timeToFirstByteMs: status === 'WORKING' ? 40 : null,
+    mediaDataReceived: status === 'WORKING',
+    probeMethod: status === 'WORKING' ? 'hls' : 'none',
+    codecVideo: null,
+    codecAudio: null,
+    resolution: null,
+    attemptsCount: 1,
+    successfulAttempts: status === 'WORKING' ? 1 : 0,
+    attempts: [],
+    regionalVerificationPending: false,
+    regionalResults: [],
+    lastCheckedAt: ts,
+    error: status === 'WORKING' ? null : 'HTTP 404',
+    history: { consecutiveFailures: 0, totalChecks: 1, uptimePercent: 100, recentStatuses: [status], lastWorkingAt: ts },
+    metadata: { duration: '-1', attributes: {}, extraDirectives: [] },
+  });
+
+  const prev = mergeShardReports({
+    sourceChannels: source,
+    previousReport: null,
+    shards: [
+      {
+        schemaVersion: '1.0.0',
+        shardIndex: 0,
+        shardTotal: 2,
+        sliceStart: 0,
+        sliceEnd: 2,
+        sourceTotal: 3,
+        startedAt: '2026-12-28T00:00:00.000Z',
+        completedAt: '2026-12-28T00:05:00.000Z',
+        durationMs: 1000,
+        timedOutGracefully: false,
+        sourceLabel: 'test',
+        sourceKind: 'fixture',
+        primaryRegion: 'us',
+        ffprobeAvailable: false,
+        ffprobeEnabled: false,
+        config: { concurrency: 32, connectTimeoutMs: 5000, streamTimeoutMs: 7000, retries: 1, rateLimitMs: 15, slowThresholdMs: 2500 },
+        channels: [
+          makeCh('id-a', 'WORKING', '2026-12-28T00:02:00.000Z'),
+          makeCh('id-b', 'UNAVAILABLE', '2026-12-28T00:03:00.000Z'),
+        ],
+      },
+    ],
+    includeSlowInHealthyPlaylist: false,
+    includeRegionRestrictedInHealthyPlaylist: false,
+    sourceLabel: 'test',
+    sourceKind: 'fixture',
+    primaryRegion: 'us',
+    scanId: 'prev',
+    startedAt: '2026-12-28T00:00:00.000Z',
+    completedAt: '2026-12-28T00:05:00.000Z',
+  }).report;
+
+  const freshShard: ShardScanResult = {
+    schemaVersion: '1.0.0',
+    shardIndex: 1,
+    shardTotal: 2,
+    sliceStart: 1,
+    sliceEnd: 3,
+    sourceTotal: 3,
+    startedAt: '2026-12-28T06:00:00.000Z',
+    completedAt: '2026-12-28T06:05:00.000Z',
+    durationMs: 1200,
+    timedOutGracefully: false,
+    sourceLabel: 'test',
+    sourceKind: 'fixture',
+    primaryRegion: 'us',
+    ffprobeAvailable: false,
+    ffprobeEnabled: false,
+    config: { concurrency: 32, connectTimeoutMs: 5000, streamTimeoutMs: 7000, retries: 1, rateLimitMs: 15, slowThresholdMs: 2500 },
+    channels: [
+      makeCh('id-b', 'WORKING', '2026-12-28T06:02:00.000Z'),
+      makeCh('id-c', 'WORKING', '2026-12-28T06:03:00.000Z'),
+    ],
+  };
+
+  const merged = mergeShardReports({
+    sourceChannels: source,
+    previousReport: prev,
+    shards: [freshShard],
+    includeSlowInHealthyPlaylist: false,
+    includeRegionRestrictedInHealthyPlaylist: false,
+    sourceLabel: 'test',
+    sourceKind: 'fixture',
+    primaryRegion: 'us',
+    scanId: 'next',
+    startedAt: '2026-12-28T06:00:00.000Z',
+    completedAt: '2026-12-28T06:05:00.000Z',
+  });
+
+  assert.equal(merged.report.summary.total, 3);
+  assert.equal(merged.report.summary.working, 3);
+  assert.equal(merged.updatedFromShards, 2);
+  assert.equal(merged.preservedFromPrevious, 1);
+  assert.equal(merged.pendingUnchecked, 0);
+  assert.equal(merged.report.channels[0].id, 'id-a');
+  assert.equal(merged.report.channels[1].status, 'WORKING');
+});
+
+test('media signatures detect BOM HLS, fMP4 moof/styp, ID3, and ADTS audio streams', () => {
+  const bomHls = Buffer.from('\uFEFF#EXTM3U\n#EXT-X-VERSION:4\nseg.ts\n');
+  assert.equal(detectMediaSignature(bomHls, 'application/vnd.apple.mpegurl').kind, 'hls');
+
+  const fmp4 = Buffer.from([0x00, 0x00, 0x00, 0x18, 0x6d, 0x6f, 0x6f, 0x66, 0x00, 0x00]);
+  assert.equal(detectMediaSignature(fmp4, 'video/mp4').isMedia, true);
+
+  const id3 = Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00]);
+  assert.equal(detectMediaSignature(id3, 'audio/aac').isMedia, true);
+
+  const adts = Buffer.from([0xff, 0xf1, 0x50, 0x80]);
+  assert.equal(detectMediaSignature(adts, 'audio/aac').isMedia, true);
+});
+
+test('runWithConcurrency enforces maxPerHost throttling and respects deadlineAtMs', async () => {
+  const active = new Map<string, number>();
+  const peak = new Map<string, number>();
+  const items = [
+    { host: 'a', id: 0 },
+    { host: 'a', id: 1 },
+    { host: 'a', id: 2 },
+    { host: 'a', id: 3 },
+    { host: 'b', id: 4 },
+    { host: 'b', id: 5 },
+  ];
+
+  await runWithConcurrency(
+    items,
+    6,
+    0,
+    async (item) => {
+      const next = (active.get(item.host) ?? 0) + 1;
+      active.set(item.host, next);
+      peak.set(item.host, Math.max(peak.get(item.host) ?? 0, next));
+      await new Promise((r) => setTimeout(r, 40));
+      active.set(item.host, (active.get(item.host) ?? 1) - 1);
+      return item.id;
+    },
+    { maxPerHost: 2, getKey: (item) => item.host }
+  );
+
+  assert.ok((peak.get('a') ?? 0) <= 2);
+  assert.ok((peak.get('b') ?? 0) <= 2);
+
+  // Already-passed deadline stops cleanly before launching items
+  const partial = await runWithConcurrency(
+    [1, 2, 3],
+    2,
+    0,
+    async (n) => n,
+    { deadlineAtMs: Date.now() - 1 }
+  );
+  assert.equal(partial.filter((x) => x !== undefined).length, 0);
+});
+
+test('probeChannelOnce follows HLS master -> variant -> segment and rejects dead nested variants', async () => {
+  const ts = buildValidMpegTsBuffer(6);
+  const server = http.createServer((req, res) => {
+    const p = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    if (p === '/ok/master.m3u8') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+      res.end('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nvariant.m3u8\n');
+    } else if (p === '/ok/variant.m3u8') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+      res.end('#EXTM3U\n#EXTINF:4.0,\nchunk.ts\n');
+    } else if (p === '/ok/chunk.ts') {
+      res.writeHead(200, { 'Content-Type': 'video/mp2t' });
+      res.end(ts);
+    } else if (p === '/bad/master.m3u8') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+      res.end('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\ndead-variant.m3u8\n');
+    } else if (p === '/bad/dead-variant.m3u8') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+      res.end('#EXTM3U\n#EXTINF:4.0,\nmissing.ts\n');
+    } else {
+      res.writeHead(404);
+      res.end('missing');
+    }
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  try {
+    const baseCfg = {
+      sourceKind: 'fixture' as const,
+      sourceLabel: 'hls-nested',
+      primaryRegion: 'us' as const,
+      concurrency: 2,
+      connectTimeoutMs: 1000,
+      streamTimeoutMs: 1500,
+      retries: 0,
+      backoffBaseMs: 20,
+      rateLimitMs: 0,
+      slowThresholdMs: 2000,
+      maxBytesPerProbe: 64 * 1024,
+      useFfprobe: false,
+      ffprobeMode: 'off' as const,
+      maxChannels: 0,
+      includeSlowInHealthyPlaylist: false,
+      includeRegionRestrictedInHealthyPlaylist: false,
+      allowLocalNetwork: true,
+      regionalEndpoints: {},
+    };
+
+    const okCh = parseM3U(`#EXTM3U\n#EXTINF:-1,OK\n${baseUrl}/ok/master.m3u8\n`).channels[0];
+    const okRes = await probeChannelOnce(okCh, 1, baseCfg);
+    assert.equal(okRes.accessible, true);
+    assert.equal(okRes.mediaReceived, true);
+
+    const badCh = parseM3U(`#EXTM3U\n#EXTINF:-1,BAD\n${baseUrl}/bad/master.m3u8\n`).channels[0];
+    const badRes = await probeChannelOnce(badCh, 1, baseCfg);
+    assert.equal(badRes.accessible, false);
+    assert.equal(badRes.errorCode, 'HLS_SEGMENT_FAIL');
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
   }
 });

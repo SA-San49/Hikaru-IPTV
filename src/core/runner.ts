@@ -4,6 +4,7 @@ import { isFfprobeAvailable, probeChannelWithRetries, runWithConcurrency } from 
 import { classifyChannel, updateChannelHistory } from './classifier.ts';
 import { fetchPlaylistFromUrl, loadPlaylistFromFile } from './fetcher.ts';
 import {
+  atomicWriteFile,
   buildGeneratedArtifacts,
   loadHistoryStore,
   saveHistoryStore,
@@ -12,6 +13,11 @@ import {
   type GeneratedArtifacts,
 } from './outputs.ts';
 import { verifyChannelAcrossRegions } from './regions.ts';
+import {
+  computeHealthSummary,
+  computeRegionalSummary,
+  slicePlaylistShard,
+} from './sharding.ts';
 import {
   SUPPORTED_REGIONS,
   type ChannelHealthResult,
@@ -22,6 +28,7 @@ import {
   type RegionalTestResult,
   type ScanConfig,
   type ScanProgress,
+  type ShardScanResult,
 } from './types.ts';
 
 export interface RunScanOptions {
@@ -34,6 +41,9 @@ export interface RunScanOptions {
   repoSlug?: string;
   skipIfUnchanged?: boolean;
   previousHash?: string;
+  shardIndex?: number;
+  shardTotal?: number;
+  shardOutPath?: string;
   regionalResultsOverride?: Map<string, RegionalTestResult[]>;
   onProgress?: (progress: ScanProgress) => void;
 }
@@ -41,23 +51,24 @@ export interface RunScanOptions {
 export interface RunScanResult {
   report: HealthReport;
   artifacts: GeneratedArtifacts;
+  shardResult?: ShardScanResult;
   changed: boolean;
   readmeUpdated: boolean;
   history: HistoryStore;
 }
 
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? Math.round((sorted[mid - 1] + sorted[mid]) / 2)
-    : sorted[mid];
+function extractHostnameKey(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return 'unknown';
+  }
 }
 
 /**
  * Executes an end-to-end Hikaru IPTV health scan cycle:
- * fetch/load -> probe with retries & backoff -> regional verification -> classify -> write outputs & update README.
+ * fetch/load -> optional deterministic shard slice -> probe with retries & per-host limiting
+ * -> regional verification -> classify -> write shard JSON or full outputs & update README.
  */
 export async function runHealthScan(options: RunScanOptions): Promise<RunScanResult> {
   const { config } = options;
@@ -91,7 +102,7 @@ export async function runHealthScan(options: RunScanOptions): Promise<RunScanRes
   } else if (config.sourceUrl) {
     const fetched = await fetchPlaylistFromUrl({
       url: config.sourceUrl,
-      timeoutMs: config.connectTimeoutMs,
+      timeoutMs: Math.max(config.connectTimeoutMs, 15000),
       allowLocalNetwork: config.allowLocalNetwork,
       signal: config.signal,
     });
@@ -100,8 +111,29 @@ export async function runHealthScan(options: RunScanOptions): Promise<RunScanRes
     throw new Error('No playlist source URL or fixture path provided.');
   }
 
-  const channelsToScan =
-    config.maxChannels > 0 ? playlist.channels.slice(0, config.maxChannels) : playlist.channels;
+  const isSharded =
+    typeof options.shardIndex === 'number' &&
+    typeof options.shardTotal === 'number' &&
+    options.shardTotal > 1;
+
+  let sliceStart = 0;
+  let sliceEnd = playlist.channels.length;
+  let channelsToScan = playlist.channels;
+
+  if (isSharded) {
+    const sliced = slicePlaylistShard(
+      playlist.channels,
+      options.shardIndex!,
+      options.shardTotal!
+    );
+    sliceStart = sliced.range.start;
+    sliceEnd = sliced.range.end;
+    channelsToScan = sliced.channels;
+  }
+
+  if (config.maxChannels > 0) {
+    channelsToScan = channelsToScan.slice(0, config.maxChannels);
+  }
 
   const history = await loadHistoryStore(options.historyPath);
   const ffprobeAvail = await isFfprobeAvailable();
@@ -225,6 +257,9 @@ export async function runHealthScan(options: RunScanOptions): Promise<RunScanRes
     },
     {
       signal: config.signal,
+      maxPerHost: config.maxPerHost ?? 3,
+      getKey: (ch) => extractHostnameKey(ch.url),
+      deadlineAtMs: config.deadlineAtMs,
       onProgress: (completed, total) => {
         emit({
           phase: 'probing',
@@ -252,64 +287,27 @@ export async function runHealthScan(options: RunScanOptions): Promise<RunScanRes
   const completedAt = new Date().toISOString();
   const durationMs = Date.now() - startedAtDate.getTime();
   const validResults = results.filter(Boolean);
+  const timedOutGracefully =
+    Boolean(config.deadlineAtMs) && validResults.length < channelsToScan.length;
 
-  const latencies = validResults
-    .filter((r) => (r.status === 'WORKING' || r.status === 'SLOW') && r.responseTimeMs !== null)
-    .map((r) => r.responseTimeMs as number);
-
-  const counts = {
-    total: validResults.length,
-    working: validResults.filter((r) => r.status === 'WORKING').length,
-    slow: validResults.filter((r) => r.status === 'SLOW').length,
-    unstable: validResults.filter((r) => r.status === 'UNSTABLE').length,
-    regionRestricted: validResults.filter((r) => r.status === 'REGION_RESTRICTED').length,
-    unavailable: validResults.filter((r) => r.status === 'UNAVAILABLE').length,
-    inconclusive: validResults.filter((r) => r.status === 'INCONCLUSIVE').length,
-    healthyPlaylistCount: validResults.filter((r) => {
-      if (r.hasSensitiveUrl) return false;
-      if (r.status === 'WORKING') return true;
-      if (config.includeSlowInHealthyPlaylist && r.status === 'SLOW') return true;
-      if (config.includeRegionRestrictedInHealthyPlaylist && r.status === 'REGION_RESTRICTED') return true;
-      return false;
-    }).length,
-    redactedUrlCount: validResults.filter((r) => r.hasSensitiveUrl).length,
-    avgResponseTimeMs:
-      latencies.length > 0
-        ? Math.round(latencies.reduce((acc, v) => acc + v, 0) / latencies.length)
-        : null,
-    medianResponseTimeMs: median(latencies),
-  };
-
-  const regionalSummary = {} as HealthReport['regionalSummary'];
-  for (const reg of SUPPORTED_REGIONS) {
-    let tested = 0;
-    let available = 0;
-    let slow = 0;
-    let unavailable = 0;
-    let inconclusive = 0;
-    for (const ch of validResults) {
-      const rr = ch.regionalResults.find((x) => x.region === reg.code);
-      if (!rr || rr.status === 'SKIPPED') continue;
-      tested++;
-      if (rr.status === 'AVAILABLE') available++;
-      else if (rr.status === 'SLOW') slow++;
-      else if (rr.status === 'UNAVAILABLE') unavailable++;
-      else if (rr.status === 'INCONCLUSIVE') inconclusive++;
-    }
-    regionalSummary[reg.code as RegionCode] = {
-      name: reg.name,
-      tested,
-      available,
-      slow,
-      unavailable,
-      inconclusive,
-    };
-  }
-
+  const counts = computeHealthSummary(validResults, {
+    includeSlowInHealthyPlaylist: config.includeSlowInHealthyPlaylist,
+    includeRegionRestrictedInHealthyPlaylist: config.includeRegionRestrictedInHealthyPlaylist,
+  });
+  const regionalSummary = computeRegionalSummary(validResults);
   const effectiveRegions: RegionCode[] =
     configuredRegions.length > 0
       ? configuredRegions
       : SUPPORTED_REGIONS.map((r) => r.code).filter((code) => regionalSummary[code].tested > 0);
+
+  const reportConfig: HealthReport['config'] = {
+    concurrency: config.concurrency,
+    connectTimeoutMs: config.connectTimeoutMs,
+    streamTimeoutMs: config.streamTimeoutMs,
+    retries: config.retries,
+    rateLimitMs: config.rateLimitMs,
+    slowThresholdMs: config.slowThresholdMs,
+  };
 
   const report: HealthReport = {
     schemaVersion: '1.0.0',
@@ -326,14 +324,7 @@ export async function runHealthScan(options: RunScanOptions): Promise<RunScanRes
     ffprobeEnabled: config.useFfprobe,
     regionalTestingConfigured: effectiveRegions.length > 0,
     configuredRegions: effectiveRegions,
-    config: {
-      concurrency: config.concurrency,
-      connectTimeoutMs: config.connectTimeoutMs,
-      streamTimeoutMs: config.streamTimeoutMs,
-      retries: config.retries,
-      rateLimitMs: config.rateLimitMs,
-      slowThresholdMs: config.slowThresholdMs,
-    },
+    config: reportConfig,
     summary: counts,
     regionalSummary,
     channels: validResults,
@@ -355,29 +346,55 @@ export async function runHealthScan(options: RunScanOptions): Promise<RunScanRes
     failedCount,
   });
 
-  if (changed || !options.skipIfUnchanged) {
-    await writeGeneratedArtifacts(options.outDirs, artifacts);
+  let shardResult: ShardScanResult | undefined;
+  if (isSharded || options.shardOutPath) {
+    shardResult = {
+      schemaVersion: '1.0.0',
+      shardIndex: options.shardIndex ?? 0,
+      shardTotal: options.shardTotal ?? 1,
+      sliceStart,
+      sliceEnd,
+      sourceTotal: playlist.channels.length,
+      startedAt,
+      completedAt,
+      durationMs,
+      timedOutGracefully,
+      sourceLabel: config.sourceLabel,
+      sourceKind: config.sourceKind,
+      primaryRegion: config.primaryRegion,
+      ffprobeAvailable: ffprobeAvail,
+      ffprobeEnabled: config.useFfprobe,
+      config: reportConfig,
+      channels: validResults,
+    };
+    if (options.shardOutPath) {
+      await atomicWriteFile(options.shardOutPath, JSON.stringify(shardResult) + '\n');
+    }
+  } else {
+    if (changed || !options.skipIfUnchanged) {
+      await writeGeneratedArtifacts(options.outDirs, artifacts);
+    }
+
+    history.updatedAt = completedAt;
+    history.snapshots = [
+      ...history.snapshots,
+      {
+        timestamp: completedAt,
+        total: counts.total,
+        working: counts.working,
+        slow: counts.slow,
+        unstable: counts.unstable,
+        regionRestricted: counts.regionRestricted,
+        unavailable: counts.unavailable,
+        inconclusive: counts.inconclusive,
+        avgResponseTimeMs: counts.avgResponseTimeMs,
+      },
+    ].slice(-60);
+    await saveHistoryStore(options.historyPath, history);
   }
 
-  history.updatedAt = completedAt;
-  history.snapshots = [
-    ...history.snapshots,
-    {
-      timestamp: completedAt,
-      total: counts.total,
-      working: counts.working,
-      slow: counts.slow,
-      unstable: counts.unstable,
-      regionRestricted: counts.regionRestricted,
-      unavailable: counts.unavailable,
-      inconclusive: counts.inconclusive,
-      avgResponseTimeMs: counts.avgResponseTimeMs,
-    },
-  ].slice(-60);
-  await saveHistoryStore(options.historyPath, history);
-
   let readmeUpdated = false;
-  if (options.readmePath && (changed || !options.skipIfUnchanged)) {
+  if (!isSharded && options.readmePath && (changed || !options.skipIfUnchanged)) {
     readmeUpdated = await updateReadmeStatus(
       path.resolve(options.readmePath),
       report,
@@ -396,6 +413,7 @@ export async function runHealthScan(options: RunScanOptions): Promise<RunScanRes
   return {
     report,
     artifacts,
+    shardResult,
     changed,
     readmeUpdated,
     history,

@@ -2,19 +2,38 @@ name: Scheduled IPTV Health Scan
 
 on:
   schedule:
-    # Default: every 6 hours (adjust cron or override via HIKARU_SCAN_CRON docs).
-    - cron: '0 */6 * * *'
+    # Runs every 6 hours starting at 00:00 UTC daily (00:00, 06:00, 12:00, 18:00 UTC).
+    # Each scheduled cycle splits the full 11k+ playlist into 6 parallel shards (0..5)
+    # so every channel is checked accurately with zero omissions and merged automatically.
+    - cron: '0 0,6,12,18 * * *'
   workflow_dispatch:
     inputs:
-      max_channels:
-        description: 'Optional channel cap for this run (0 = unlimited)'
+      shard:
+        description: 'Which shard to run ("all" or single shard 0-5)'
         required: false
-        default: '0'
-      use_ffprobe:
-        description: 'Run deep ffprobe stream validation'
+        default: 'all'
+        type: choice
+        options:
+          - 'all'
+          - '0'
+          - '1'
+          - '2'
+          - '3'
+          - '4'
+          - '5'
+      concurrency:
+        description: 'Concurrent probe workers per shard job'
         required: false
-        type: boolean
-        default: true
+        default: '32'
+      ffprobe_mode:
+        description: 'ffprobe validation mode (fallback | always | off)'
+        required: false
+        default: 'fallback'
+        type: choice
+        options:
+          - 'fallback'
+          - 'always'
+          - 'off'
 
 permissions:
   contents: write
@@ -24,10 +43,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  scan:
-    name: Fetch, probe, generate & commit
+  plan:
+    name: Plan shard matrix
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    outputs:
+      shards: ${{ steps.select.outputs.shards }}
+    steps:
+      - name: Select shards
+        id: select
+        run: |
+          CHOICE="${{ inputs.shard || 'all' }}"
+          if [ "$CHOICE" = "all" ]; then
+            echo 'shards=[0,1,2,3,4,5]' >> "$GITHUB_OUTPUT"
+          else
+            echo "shards=[${CHOICE}]" >> "$GITHUB_OUTPUT"
+          fi
+
+  scan_shard:
+    name: Scan shard ${{ matrix.shard }}/6
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
 
     steps:
       - name: Checkout repository
@@ -46,6 +87,70 @@ jobs:
       - name: Install FFmpeg / ffprobe
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
+      - name: Run shard health scan
+        env:
+          IPTV_SOURCE_URL: ${{ secrets.IPTV_SOURCE_URL || vars.IPTV_SOURCE_URL || 'https://iptv-org.github.io/iptv/index.m3u' }}
+          HIKARU_PRIMARY_REGION: ${{ vars.HIKARU_PRIMARY_REGION || 'us' }}
+          HIKARU_CONCURRENCY: ${{ inputs.concurrency || vars.HIKARU_CONCURRENCY || '32' }}
+          HIKARU_MAX_PER_HOST: ${{ vars.HIKARU_MAX_PER_HOST || '3' }}
+          HIKARU_CONNECT_TIMEOUT_MS: ${{ vars.HIKARU_CONNECT_TIMEOUT_MS || '5000' }}
+          HIKARU_STREAM_TIMEOUT_MS: ${{ vars.HIKARU_STREAM_TIMEOUT_MS || '7000' }}
+          HIKARU_RETRIES: ${{ vars.HIKARU_RETRIES || '1' }}
+          HIKARU_BACKOFF_BASE_MS: ${{ vars.HIKARU_BACKOFF_BASE_MS || '250' }}
+          HIKARU_RATE_LIMIT_MS: ${{ vars.HIKARU_RATE_LIMIT_MS || '15' }}
+          HIKARU_SLOW_THRESHOLD_MS: ${{ vars.HIKARU_SLOW_THRESHOLD_MS || '2500' }}
+          HIKARU_FFPROBE_MODE: ${{ inputs.ffprobe_mode || vars.HIKARU_FFPROBE_MODE || 'fallback' }}
+          HIKARU_USE_FFPROBE: ${{ vars.HIKARU_USE_FFPROBE || 'true' }}
+          HIKARU_MAX_RUNTIME_MINUTES: '54'
+          HIKARU_INCLUDE_SLOW: ${{ vars.HIKARU_INCLUDE_SLOW || 'false' }}
+          HIKARU_INCLUDE_REGION_RESTRICTED: ${{ vars.HIKARU_INCLUDE_REGION_RESTRICTED || 'false' }}
+          HIKARU_REGIONAL_ENDPOINTS_JSON: ${{ secrets.HIKARU_REGIONAL_ENDPOINTS_JSON }}
+          HIKARU_REGIONAL_AUTH_TOKEN: ${{ secrets.HIKARU_REGIONAL_AUTH_TOKEN }}
+        run: |
+          npx tsx scripts/cli.ts \
+            --shard-index "${{ matrix.shard }}" \
+            --shard-total 6 \
+            --shard-out "shards/shard-${{ matrix.shard }}.json" \
+            --out-dir generated \
+            --history data/history.json
+
+      - name: Upload shard artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hikaru-shard-${{ matrix.shard }}
+          path: shards/shard-${{ matrix.shard }}.json
+          retention-days: 7
+          if-no-files-found: ignore
+
+  merge_and_publish:
+    name: Merge shards & publish outputs
+    needs: [plan, scan_shard]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Download all completed shard artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: hikaru-shard-*
+          path: incoming-shards
+          merge-multiple: false
+
       - name: Record previous generated content hash
         id: prev
         run: |
@@ -56,32 +161,22 @@ jobs:
           fi
           echo "hash=${PREV_HASH}" >> "$GITHUB_OUTPUT"
 
-      - name: Run Hikaru-IPTV health scan
+      - name: Merge shards into playlist.m3u, full-playlist.m3u, health.json, report.csv & README.md
         env:
           IPTV_SOURCE_URL: ${{ secrets.IPTV_SOURCE_URL || vars.IPTV_SOURCE_URL || 'https://iptv-org.github.io/iptv/index.m3u' }}
           HIKARU_PRIMARY_REGION: ${{ vars.HIKARU_PRIMARY_REGION || 'us' }}
-          HIKARU_CONCURRENCY: ${{ vars.HIKARU_CONCURRENCY || '8' }}
-          HIKARU_CONNECT_TIMEOUT_MS: ${{ vars.HIKARU_CONNECT_TIMEOUT_MS || '8000' }}
-          HIKARU_STREAM_TIMEOUT_MS: ${{ vars.HIKARU_STREAM_TIMEOUT_MS || '12000' }}
-          HIKARU_RETRIES: ${{ vars.HIKARU_RETRIES || '2' }}
-          HIKARU_RATE_LIMIT_MS: ${{ vars.HIKARU_RATE_LIMIT_MS || '150' }}
-          HIKARU_SLOW_THRESHOLD_MS: ${{ vars.HIKARU_SLOW_THRESHOLD_MS || '2500' }}
-          HIKARU_USE_FFPROBE: ${{ inputs.use_ffprobe || vars.HIKARU_USE_FFPROBE || 'true' }}
-          HIKARU_MAX_CHANNELS: ${{ inputs.max_channels || vars.HIKARU_MAX_CHANNELS || '0' }}
           HIKARU_INCLUDE_SLOW: ${{ vars.HIKARU_INCLUDE_SLOW || 'false' }}
           HIKARU_INCLUDE_REGION_RESTRICTED: ${{ vars.HIKARU_INCLUDE_REGION_RESTRICTED || 'false' }}
-          HIKARU_REGIONAL_ENDPOINTS_JSON: ${{ secrets.HIKARU_REGIONAL_ENDPOINTS_JSON }}
-          HIKARU_REGIONAL_AUTH_TOKEN: ${{ secrets.HIKARU_REGIONAL_AUTH_TOKEN }}
         run: |
-          npx tsx scripts/cli.ts \
+          npx tsx scripts/merge-shards.ts \
+            --shards-dir incoming-shards \
             --out-dir generated \
             --mirror-public \
             --history data/history.json \
             --update-readme \
-            --repo-slug "${{ github.repository }}" \
-            --skip-if-unchanged
+            --repo-slug "${{ github.repository }}"
 
-      - name: Check if generated files or history changed
+      - name: Check if merged outputs changed
         id: diff
         run: |
           NEW_HASH=$(node -e "console.log(JSON.parse(require('fs').readFileSync('generated/health.json','utf8')).contentHash || '')")
@@ -94,7 +189,7 @@ jobs:
             echo "meaningful=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Commit updated outputs when changed
+      - name: Commit and push merged outputs
         if: steps.diff.outputs.meaningful == 'true'
         run: |
           git config user.name "hikaru-iptv-bot[bot]"
@@ -103,17 +198,18 @@ jobs:
                   public/generated/playlist.m3u public/generated/full-playlist.m3u public/generated/health.json public/generated/report.csv \
                   data/history.json README.md
           if ! git diff --cached --quiet; then
-            git commit -m "chore(scan): update IPTV health report (${{ steps.diff.outputs.new_hash }})"
+            git commit -m "chore(scan): merge sharded IPTV health report (${{ steps.diff.outputs.new_hash }})"
+            git pull --rebase --autostash origin main
             git push origin HEAD:main
           else
             echo "No staged changes to commit."
           fi
 
-      - name: Upload scan report backup artifact
+      - name: Upload merged backup artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: hikaru-iptv-report-${{ github.run_id }}
+          name: hikaru-iptv-merged-${{ github.run_id }}
           path: |
             generated/
             data/history.json

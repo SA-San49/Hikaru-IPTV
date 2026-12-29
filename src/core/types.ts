@@ -244,6 +244,7 @@ export interface ScanConfig {
   sourceLabel: string;
   primaryRegion: RegionCode;
   concurrency: number;
+  maxPerHost?: number;
   connectTimeoutMs: number;
   streamTimeoutMs: number;
   retries: number;
@@ -252,13 +253,35 @@ export interface ScanConfig {
   slowThresholdMs: number;
   maxBytesPerProbe: number;
   useFfprobe: boolean;
+  ffprobeMode?: 'always' | 'fallback' | 'off';
   maxChannels: number;
+  deadlineAtMs?: number;
   includeSlowInHealthyPlaylist: boolean;
   includeRegionRestrictedInHealthyPlaylist: boolean;
   allowLocalNetwork: boolean;
   regionalEndpoints: Partial<Record<RegionCode, string>>;
   regionalAuthToken?: string;
   signal?: AbortSignal;
+}
+
+export interface ShardScanResult {
+  schemaVersion: '1.0.0';
+  shardIndex: number;
+  shardTotal: number;
+  sliceStart: number;
+  sliceEnd: number;
+  sourceTotal: number;
+  startedAt: string;
+  completedAt: string;
+  durationMs: number;
+  timedOutGracefully: boolean;
+  sourceLabel: string;
+  sourceKind: 'remote' | 'fixture';
+  primaryRegion: RegionCode;
+  ffprobeAvailable: boolean;
+  ffprobeEnabled: boolean;
+  config: HealthReport['config'];
+  channels: ChannelHealthResult[];
 }
 
 export interface ScanProgress {
