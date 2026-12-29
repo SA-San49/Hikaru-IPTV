@@ -1,0 +1,121 @@
+name: Scheduled IPTV Health Scan
+
+on:
+  schedule:
+    # Default: every 6 hours (adjust cron or override via HIKARU_SCAN_CRON docs).
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      max_channels:
+        description: 'Optional channel cap for this run (0 = unlimited)'
+        required: false
+        default: '0'
+      use_ffprobe:
+        description: 'Run deep ffprobe stream validation'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hikaru-iptv-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: Fetch, probe, generate & commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+
+      - name: Install FFmpeg / ffprobe
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Record previous generated content hash
+        id: prev
+        run: |
+          if [ -f generated/health.json ]; then
+            PREV_HASH=$(node -e "console.log(JSON.parse(require('fs').readFileSync('generated/health.json','utf8')).contentHash || '')")
+          else
+            PREV_HASH=""
+          fi
+          echo "hash=${PREV_HASH}" >> "$GITHUB_OUTPUT"
+
+      - name: Run Hikaru-IPTV health scan
+        env:
+          IPTV_SOURCE_URL: ${{ secrets.IPTV_SOURCE_URL || vars.IPTV_SOURCE_URL || 'https://iptv-org.github.io/iptv/index.m3u' }}
+          HIKARU_PRIMARY_REGION: ${{ vars.HIKARU_PRIMARY_REGION || 'us' }}
+          HIKARU_CONCURRENCY: ${{ vars.HIKARU_CONCURRENCY || '8' }}
+          HIKARU_CONNECT_TIMEOUT_MS: ${{ vars.HIKARU_CONNECT_TIMEOUT_MS || '8000' }}
+          HIKARU_STREAM_TIMEOUT_MS: ${{ vars.HIKARU_STREAM_TIMEOUT_MS || '12000' }}
+          HIKARU_RETRIES: ${{ vars.HIKARU_RETRIES || '2' }}
+          HIKARU_RATE_LIMIT_MS: ${{ vars.HIKARU_RATE_LIMIT_MS || '150' }}
+          HIKARU_SLOW_THRESHOLD_MS: ${{ vars.HIKARU_SLOW_THRESHOLD_MS || '2500' }}
+          HIKARU_USE_FFPROBE: ${{ inputs.use_ffprobe || vars.HIKARU_USE_FFPROBE || 'true' }}
+          HIKARU_MAX_CHANNELS: ${{ inputs.max_channels || vars.HIKARU_MAX_CHANNELS || '0' }}
+          HIKARU_INCLUDE_SLOW: ${{ vars.HIKARU_INCLUDE_SLOW || 'false' }}
+          HIKARU_INCLUDE_REGION_RESTRICTED: ${{ vars.HIKARU_INCLUDE_REGION_RESTRICTED || 'false' }}
+          HIKARU_REGIONAL_ENDPOINTS_JSON: ${{ secrets.HIKARU_REGIONAL_ENDPOINTS_JSON }}
+          HIKARU_REGIONAL_AUTH_TOKEN: ${{ secrets.HIKARU_REGIONAL_AUTH_TOKEN }}
+        run: |
+          npx tsx scripts/cli.ts \
+            --out-dir generated \
+            --mirror-public \
+            --history data/history.json \
+            --update-readme \
+            --repo-slug "${{ github.repository }}" \
+            --skip-if-unchanged
+
+      - name: Check if generated files or history changed
+        id: diff
+        run: |
+          NEW_HASH=$(node -e "console.log(JSON.parse(require('fs').readFileSync('generated/health.json','utf8')).contentHash || '')")
+          echo "new_hash=${NEW_HASH}" >> "$GITHUB_OUTPUT"
+          if [ "$NEW_HASH" != "${{ steps.prev.outputs.hash }}" ]; then
+            echo "meaningful=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$(git status --porcelain generated/ public/generated/ data/history.json README.md)" ]; then
+            echo "meaningful=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "meaningful=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit updated outputs when changed
+        if: steps.diff.outputs.meaningful == 'true'
+        run: |
+          git config user.name "hikaru-iptv-bot[bot]"
+          git config user.email "hikaru-iptv-bot[bot]@users.noreply.github.com"
+          git add generated/playlist.m3u generated/full-playlist.m3u generated/health.json generated/report.csv \
+                  public/generated/playlist.m3u public/generated/full-playlist.m3u public/generated/health.json public/generated/report.csv \
+                  data/history.json README.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(scan): update IPTV health report (${{ steps.diff.outputs.new_hash }})"
+            git push origin HEAD:main
+          else
+            echo "No staged changes to commit."
+          fi
+
+      - name: Upload scan report backup artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hikaru-iptv-report-${{ github.run_id }}
+          path: |
+            generated/
+            data/history.json
+          retention-days: 14
+          if-no-files-found: ignore

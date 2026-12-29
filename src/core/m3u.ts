@@ -1,0 +1,303 @@
+import crypto from 'node:crypto';
+import type {
+  ChannelRecord,
+  M3UHeader,
+  ParsedAttribute,
+  ParsedPlaylist,
+} from './types.ts';
+import { redactUrl } from './security.ts';
+
+/**
+ * Parses key="value" / key='value' / key=value attributes from an #EXTM3U or #EXTINF
+ * header segment while preserving exact order, casing, quotes, and unknown attributes.
+ */
+export function parseAttributesLossless(segment: string): ParsedAttribute[] {
+  const attrs: ParsedAttribute[] = [];
+  const regex = /([A-Za-z0-9_.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,"']+))/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(segment)) !== null) {
+    const [raw, key, dqVal, sqVal, unqVal] = match;
+    if (dqVal !== undefined) {
+      attrs.push({ key, value: dqVal, quote: '"', raw });
+    } else if (sqVal !== undefined) {
+      attrs.push({ key, value: sqVal, quote: "'", raw });
+    } else {
+      attrs.push({ key, value: unqVal ?? '', quote: '', raw });
+    }
+  }
+
+  return attrs;
+}
+
+/**
+ * Finds the comma separating #EXTINF attributes from the display name,
+ * ignoring commas that appear inside single- or double-quoted attribute values.
+ */
+function findExtInfTitleComma(line: string): number {
+  let activeQuote: '"' | "'" | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (activeQuote) {
+      if (ch === '\\' && i + 1 < line.length) {
+        i++;
+        continue;
+      }
+      if (ch === activeQuote) {
+        activeQuote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      activeQuote = ch;
+    } else if (ch === ',') {
+      return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Builds a deterministic channel ID that stays stable across scans and never
+ * embeds sensitive tokenized query strings.
+ */
+export function buildChannelId(
+  tvgId: string,
+  name: string,
+  publicUrl: string,
+  sourceIndex: number
+): string {
+  const cleanTvgId = tvgId.trim();
+  const base = cleanTvgId
+    ? `${cleanTvgId}|${publicUrl}`
+    : `${name.trim()}|${publicUrl}|${sourceIndex}`;
+  const hash = crypto.createHash('sha256').update(base).digest('hex').slice(0, 10);
+  if (cleanTvgId) {
+    const slug = cleanTvgId
+      .toLowerCase()
+      .replace(/[^a-z0-9.]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32);
+    return slug ? `${slug}-${hash}` : `ch-${hash}`;
+  }
+  const nameSlug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 28);
+  return nameSlug ? `${nameSlug}-${hash}` : `ch-${hash}`;
+}
+
+function getAttr(attrMap: Record<string, string>, keys: string[]): string {
+  for (const key of keys) {
+    const value = attrMap[key.toLowerCase()];
+    if (value !== undefined && value.trim() !== '') {
+      return value.trim();
+    }
+  }
+  return '';
+}
+
+/**
+ * Losslessly parses an M3U/M3U8 playlist string into structured records.
+ * Preserves #EXTM3U header attributes, all #EXTINF attributes (including custom ones),
+ * #EXTVLCOPT / #KODIPROP / #EXTGRP directive lines, original names, and stream URLs.
+ */
+export function parseM3U(content: string): ParsedPlaylist {
+  const stripped = content.replace(/^\uFEFF/, '');
+  const lines = stripped.split(/\r?\n/);
+
+  let header: M3UHeader = {
+    rawLine: '#EXTM3U',
+    attributes: [],
+    epgUrl: null,
+  };
+  let headerSeen = false;
+  const leadingComments: string[] = [];
+  const channels: ChannelRecord[] = [];
+  const trailingLines: string[] = [];
+  let malformedLines = 0;
+
+  let pendingExtInf: {
+    rawLine: string;
+    duration: string;
+    attributes: ParsedAttribute[];
+    attrMap: Record<string, string>;
+    name: string;
+  } | null = null;
+  let pendingDirectives: string[] = [];
+  let pendingGroupFallback = '';
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+
+    if (line.startsWith('#EXTM3U')) {
+      headerSeen = true;
+      const attrs = parseAttributesLossless(line.slice('#EXTM3U'.length));
+      const epgAttr = attrs.find(
+        (a) =>
+          a.key.toLowerCase() === 'url-tvg' ||
+          a.key.toLowerCase() === 'x-tvg-url' ||
+          a.key.toLowerCase() === 'epg-url'
+      );
+      header = {
+        rawLine: line,
+        attributes: attrs,
+        epgUrl: epgAttr ? epgAttr.value : null,
+      };
+      continue;
+    }
+
+    if (line.startsWith('#EXTINF:')) {
+      if (pendingExtInf) {
+        // Previous #EXTINF had no stream URL before a new one began.
+        malformedLines++;
+      }
+      const afterPrefix = line.slice('#EXTINF:'.length);
+      const commaIdx = findExtInfTitleComma(afterPrefix);
+      const metaPart = commaIdx >= 0 ? afterPrefix.slice(0, commaIdx) : afterPrefix;
+      const name = commaIdx >= 0 ? afterPrefix.slice(commaIdx + 1) : '';
+
+      const durationMatch = metaPart.match(/^\s*(-?\d+(?:\.\d+)?)/);
+      const duration = durationMatch ? durationMatch[1] : '-1';
+      const attrsSegment = durationMatch ? metaPart.slice(durationMatch[0].length) : metaPart;
+
+      const attributes = parseAttributesLossless(attrsSegment);
+      const attrMap: Record<string, string> = {};
+      for (const attr of attributes) {
+        attrMap[attr.key.toLowerCase()] = attr.value;
+      }
+
+      pendingExtInf = {
+        rawLine: line,
+        duration,
+        attributes,
+        attrMap,
+        name: name.trim(),
+      };
+      pendingDirectives = [];
+      pendingGroupFallback = '';
+      continue;
+    }
+
+    if (line.startsWith('#')) {
+      if (pendingExtInf) {
+        pendingDirectives.push(line);
+        if (line.startsWith('#EXTGRP:')) {
+          pendingGroupFallback = line.slice('#EXTGRP:'.length).trim();
+        }
+      } else if (!headerSeen || channels.length === 0) {
+        leadingComments.push(line);
+      } else {
+        trailingLines.push(line);
+      }
+      continue;
+    }
+
+    // Stream URL line
+    if (pendingExtInf) {
+      const { redacted, wasSensitive } = redactUrl(line);
+      const attrMap = pendingExtInf.attrMap;
+      const tvgId = getAttr(attrMap, ['tvg-id']);
+      const tvgName = getAttr(attrMap, ['tvg-name']);
+      const tvgLogo = getAttr(attrMap, ['tvg-logo']);
+      const country = getAttr(attrMap, ['tvg-country', 'country']);
+      const language = getAttr(attrMap, ['tvg-language', 'language']);
+      const category = getAttr(attrMap, ['group-title']) || pendingGroupFallback || 'Uncategorized';
+      const sourceIndex = channels.length;
+      const name = pendingExtInf.name || tvgName || `Channel ${sourceIndex + 1}`;
+
+      channels.push({
+        id: buildChannelId(tvgId, name, redacted, sourceIndex),
+        sourceIndex,
+        duration: pendingExtInf.duration,
+        attributes: pendingExtInf.attributes,
+        attrMap,
+        rawExtInf: pendingExtInf.rawLine,
+        extraDirectives: pendingDirectives,
+        name,
+        url: line,
+        publicUrl: redacted,
+        hasSensitiveUrl: wasSensitive,
+        tvgId,
+        tvgName,
+        tvgLogo,
+        country: country || 'Unknown',
+        language: language || 'Unknown',
+        category,
+      });
+
+      pendingExtInf = null;
+      pendingDirectives = [];
+      pendingGroupFallback = '';
+    } else {
+      malformedLines++;
+    }
+  }
+
+  if (pendingExtInf) {
+    malformedLines++;
+  }
+
+  return {
+    header,
+    leadingComments,
+    channels,
+    trailingLines,
+    malformedLines,
+  };
+}
+
+export interface SerializeOptions {
+  /** Omit channels whose original URL contains credentials/auth tokens from public playlists */
+  omitSensitiveUrls?: boolean;
+  /** Redact sensitive URL parameters instead of omitting the channel */
+  redactSensitiveUrls?: boolean;
+  /** Include only this ordered subset of channels (e.g. healthy channels) */
+  filterIds?: Set<string>;
+}
+
+/**
+ * Serializes a parsed playlist back into M3U format losslessly.
+ * Preserves exact #EXTM3U header, #EXTINF raw lines (all custom attributes in original order),
+ * #EXTVLCOPT / #KODIPROP directives, original channel names, and stream URLs.
+ */
+export function serializeM3U(playlist: ParsedPlaylist, options: SerializeOptions = {}): string {
+  const output: string[] = [];
+  output.push(playlist.header.rawLine || '#EXTM3U');
+
+  for (const comment of playlist.leadingComments) {
+    output.push(comment);
+  }
+
+  for (const channel of playlist.channels) {
+    if (options.filterIds && !options.filterIds.has(channel.id)) {
+      continue;
+    }
+    if (options.omitSensitiveUrls && channel.hasSensitiveUrl) {
+      continue;
+    }
+
+    output.push(channel.rawExtInf);
+    for (const directive of channel.extraDirectives) {
+      output.push(directive);
+    }
+    output.push(options.redactSensitiveUrls && channel.hasSensitiveUrl ? channel.publicUrl : channel.url);
+  }
+
+  for (const trailing of playlist.trailingLines) {
+    output.push(trailing);
+  }
+
+  return output.join('\n') + '\n';
+}
+
+/**
+ * Checks whether a playlist string looks like a valid M3U document.
+ */
+export function isValidM3UContent(content: string): boolean {
+  const trimmed = content.replace(/^\uFEFF/, '').trim();
+  if (!trimmed) return false;
+  return trimmed.startsWith('#EXTM3U') || trimmed.includes('#EXTINF:');
+}

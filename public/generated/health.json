@@ -1,0 +1,1736 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "Hikaru-IPTV",
+  "scanId": "scan-1798525965895-e69f98",
+  "sourceLabel": "Multi-Region Verification Fixture",
+  "sourceKind": "fixture",
+  "primaryRegion": "us",
+  "startedAt": "2026-12-29T06:32:45.895Z",
+  "completedAt": "2026-12-29T06:32:50.002Z",
+  "durationMs": 4107,
+  "contentHash": "ca241c4e22c9c974",
+  "ffprobeAvailable": true,
+  "ffprobeEnabled": false,
+  "regionalTestingConfigured": true,
+  "configuredRegions": [
+    "bd",
+    "in",
+    "sg",
+    "us",
+    "eu"
+  ],
+  "config": {
+    "concurrency": 6,
+    "connectTimeoutMs": 1800,
+    "streamTimeoutMs": 2200,
+    "retries": 1,
+    "rateLimitMs": 15,
+    "slowThresholdMs": 700
+  },
+  "summary": {
+    "total": 17,
+    "working": 8,
+    "slow": 2,
+    "unstable": 1,
+    "regionRestricted": 2,
+    "unavailable": 3,
+    "inconclusive": 1,
+    "healthyPlaylistCount": 7,
+    "redactedUrlCount": 1,
+    "avgResponseTimeMs": 220,
+    "medianResponseTimeMs": 40
+  },
+  "regionalSummary": {
+    "bd": {
+      "name": "Bangladesh",
+      "tested": 4,
+      "available": 2,
+      "slow": 0,
+      "unavailable": 1,
+      "inconclusive": 1
+    },
+    "in": {
+      "name": "India",
+      "tested": 4,
+      "available": 1,
+      "slow": 1,
+      "unavailable": 2,
+      "inconclusive": 0
+    },
+    "sg": {
+      "name": "Singapore",
+      "tested": 4,
+      "available": 1,
+      "slow": 0,
+      "unavailable": 2,
+      "inconclusive": 1
+    },
+    "us": {
+      "name": "United States",
+      "tested": 4,
+      "available": 0,
+      "slow": 0,
+      "unavailable": 3,
+      "inconclusive": 1
+    },
+    "eu": {
+      "name": "Europe",
+      "tested": 4,
+      "available": 0,
+      "slow": 0,
+      "unavailable": 3,
+      "inconclusive": 1
+    }
+  },
+  "channels": [
+    {
+      "id": "nhkworld.jp-c0b94a1681",
+      "sourceIndex": 0,
+      "tvgId": "NHKWorld.jp",
+      "name": "NHK World Japan",
+      "tvgName": "NHK World Japan",
+      "logo": "",
+      "country": "JP",
+      "language": "English",
+      "category": "News",
+      "publicUrl": "http://127.0.0.1:48987/live/hls/nhk/index.m3u8",
+      "hasSensitiveUrl": false,
+      "status": "WORKING",
+      "statusReason": "Media verified in 73ms (hls).",
+      "httpStatus": 200,
+      "responseTimeMs": 73,
+      "timeToFirstByteMs": 43,
+      "mediaDataReceived": true,
+      "probeMethod": "hls",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 1,
+      "successfulAttempts": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.046Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 42,
+          "timeToFirstByteMs": 43,
+          "totalDurationMs": 73,
+          "mediaReceived": true,
+          "accessible": true,
+          "errorCode": null,
+          "errorMessage": null,
+          "probe": {
+            "method": "hls",
+            "mediaDataReceived": true,
+            "bytesSampled": 1574,
+            "contentType": "application/vnd.apple.mpegurl",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": true
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:46.119Z",
+      "error": null,
+      "history": {
+        "consecutiveFailures": 0,
+        "totalChecks": 1,
+        "uptimePercent": 100,
+        "recentStatuses": [
+          "WORKING"
+        ],
+        "lastWorkingAt": "2026-12-29T06:32:46.119Z"
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "NHKWorld.jp",
+          "tvg-name": "NHK World Japan",
+          "tvg-logo": "",
+          "tvg-country": "JP",
+          "tvg-language": "English",
+          "group-title": "News",
+          "x-hikaru-source": "public-fta",
+          "x-stream-tier": "primary"
+        },
+        "extraDirectives": [
+          "#EXTVLCOPT:http-user-agent=HikaruTestPlayer/1.0"
+        ]
+      }
+    },
+    {
+      "id": "btv.bd-a1bc6595df",
+      "sourceIndex": 1,
+      "tvgId": "BTV.bd",
+      "name": "BTV National",
+      "tvgName": "BTV National",
+      "logo": "",
+      "country": "BD",
+      "language": "Bengali",
+      "category": "General",
+      "publicUrl": "http://127.0.0.1:48987/live/hls/btv/index.m3u8",
+      "hasSensitiveUrl": false,
+      "status": "WORKING",
+      "statusReason": "Media verified in 64ms (hls).",
+      "httpStatus": 200,
+      "responseTimeMs": 64,
+      "timeToFirstByteMs": 44,
+      "mediaDataReceived": true,
+      "probeMethod": "hls",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 1,
+      "successfulAttempts": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.061Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 44,
+          "timeToFirstByteMs": 44,
+          "totalDurationMs": 64,
+          "mediaReceived": true,
+          "accessible": true,
+          "errorCode": null,
+          "errorMessage": null,
+          "probe": {
+            "method": "hls",
+            "mediaDataReceived": true,
+            "bytesSampled": 1574,
+            "contentType": "application/vnd.apple.mpegurl",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": true
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:46.125Z",
+      "error": null,
+      "history": {
+        "consecutiveFailures": 0,
+        "totalChecks": 1,
+        "uptimePercent": 100,
+        "recentStatuses": [
+          "WORKING"
+        ],
+        "lastWorkingAt": "2026-12-29T06:32:46.125Z"
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "BTV.bd",
+          "tvg-name": "BTV National",
+          "tvg-logo": "",
+          "tvg-country": "BD",
+          "tvg-language": "Bengali",
+          "group-title": "General",
+          "x-hikaru-source": "public-fta"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "ddnews.in-880e8ef846",
+      "sourceIndex": 2,
+      "tvgId": "DDNews.in",
+      "name": "DD News India",
+      "tvgName": "DD News",
+      "logo": "",
+      "country": "IN",
+      "language": "Hindi",
+      "category": "News",
+      "publicUrl": "http://127.0.0.1:48987/live/ts/ddnews",
+      "hasSensitiveUrl": false,
+      "status": "WORKING",
+      "statusReason": "Media verified in 37ms (mpeg-ts).",
+      "httpStatus": 200,
+      "responseTimeMs": 37,
+      "timeToFirstByteMs": 36,
+      "mediaDataReceived": true,
+      "probeMethod": "mpeg-ts",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 1,
+      "successfulAttempts": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.075Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 36,
+          "timeToFirstByteMs": 36,
+          "totalDurationMs": 37,
+          "mediaReceived": true,
+          "accessible": true,
+          "errorCode": null,
+          "errorMessage": null,
+          "probe": {
+            "method": "mpeg-ts",
+            "mediaDataReceived": true,
+            "bytesSampled": 1504,
+            "contentType": "video/mp2t",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:46.113Z",
+      "error": null,
+      "history": {
+        "consecutiveFailures": 0,
+        "totalChecks": 1,
+        "uptimePercent": 100,
+        "recentStatuses": [
+          "WORKING"
+        ],
+        "lastWorkingAt": "2026-12-29T06:32:46.113Z"
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "DDNews.in",
+          "tvg-name": "DD News",
+          "tvg-logo": "",
+          "tvg-country": "IN",
+          "tvg-language": "Hindi",
+          "group-title": "News",
+          "x-epg-shift": "+05:30"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "cna.sg-5771013973",
+      "sourceIndex": 3,
+      "tvgId": "CNA.sg",
+      "name": "CNA Singapore",
+      "tvgName": "CNA Asia",
+      "logo": "",
+      "country": "SG",
+      "language": "English",
+      "category": "News",
+      "publicUrl": "http://127.0.0.1:48987/live/hls/cna/index.m3u8",
+      "hasSensitiveUrl": false,
+      "status": "WORKING",
+      "statusReason": "Media verified in 40ms (hls).",
+      "httpStatus": 200,
+      "responseTimeMs": 40,
+      "timeToFirstByteMs": 32,
+      "mediaDataReceived": true,
+      "probeMethod": "hls",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 1,
+      "successfulAttempts": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.103Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 31,
+          "timeToFirstByteMs": 32,
+          "totalDurationMs": 40,
+          "mediaReceived": true,
+          "accessible": true,
+          "errorCode": null,
+          "errorMessage": null,
+          "probe": {
+            "method": "hls",
+            "mediaDataReceived": true,
+            "bytesSampled": 1574,
+            "contentType": "application/vnd.apple.mpegurl",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": true
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:46.143Z",
+      "error": null,
+      "history": {
+        "consecutiveFailures": 0,
+        "totalChecks": 1,
+        "uptimePercent": 100,
+        "recentStatuses": [
+          "WORKING"
+        ],
+        "lastWorkingAt": "2026-12-29T06:32:46.143Z"
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "CNA.sg",
+          "tvg-name": "CNA Asia",
+          "tvg-logo": "",
+          "tvg-country": "SG",
+          "tvg-language": "English",
+          "group-title": "News",
+          "x-quality": "1080p"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "france24.fr-44c267c96e",
+      "sourceIndex": 4,
+      "tvgId": "France24.fr",
+      "name": "France 24 English",
+      "tvgName": "France 24 English",
+      "logo": "",
+      "country": "FR",
+      "language": "English",
+      "category": "News",
+      "publicUrl": "http://127.0.0.1:48987/live/hls/france24/index.m3u8",
+      "hasSensitiveUrl": false,
+      "status": "WORKING",
+      "statusReason": "Media verified in 39ms (hls).",
+      "httpStatus": 200,
+      "responseTimeMs": 39,
+      "timeToFirstByteMs": 36,
+      "mediaDataReceived": true,
+      "probeMethod": "hls",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 1,
+      "successfulAttempts": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.109Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 35,
+          "timeToFirstByteMs": 36,
+          "totalDurationMs": 39,
+          "mediaReceived": true,
+          "accessible": true,
+          "errorCode": null,
+          "errorMessage": null,
+          "probe": {
+            "method": "hls",
+            "mediaDataReceived": true,
+            "bytesSampled": 1574,
+            "contentType": "application/vnd.apple.mpegurl",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": true
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:46.148Z",
+      "error": null,
+      "history": {
+        "consecutiveFailures": 0,
+        "totalChecks": 1,
+        "uptimePercent": 100,
+        "recentStatuses": [
+          "WORKING"
+        ],
+        "lastWorkingAt": "2026-12-29T06:32:46.148Z"
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "France24.fr",
+          "tvg-name": "France 24 English",
+          "tvg-logo": "",
+          "tvg-country": "FR",
+          "tvg-language": "English",
+          "group-title": "News"
+        },
+        "extraDirectives": [
+          "#KODIPROP:inputstream.adaptive.manifest_type=hls"
+        ]
+      }
+    },
+    {
+      "id": "dw.de-8bde2ea11f",
+      "sourceIndex": 5,
+      "tvgId": "DW.de",
+      "name": "DW Documentary HD",
+      "tvgName": "DW English",
+      "logo": "",
+      "country": "DE",
+      "language": "English",
+      "category": "Documentary",
+      "publicUrl": "http://127.0.0.1:48987/live/ts/dw-hd",
+      "hasSensitiveUrl": false,
+      "status": "WORKING",
+      "statusReason": "Media verified in 8ms (mpeg-ts).",
+      "httpStatus": 200,
+      "responseTimeMs": 8,
+      "timeToFirstByteMs": 7,
+      "mediaDataReceived": true,
+      "probeMethod": "mpeg-ts",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 1,
+      "successfulAttempts": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.120Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 7,
+          "timeToFirstByteMs": 7,
+          "totalDurationMs": 8,
+          "mediaReceived": true,
+          "accessible": true,
+          "errorCode": null,
+          "errorMessage": null,
+          "probe": {
+            "method": "mpeg-ts",
+            "mediaDataReceived": true,
+            "bytesSampled": 1504,
+            "contentType": "video/mp2t",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:46.128Z",
+      "error": null,
+      "history": {
+        "consecutiveFailures": 0,
+        "totalChecks": 1,
+        "uptimePercent": 100,
+        "recentStatuses": [
+          "WORKING"
+        ],
+        "lastWorkingAt": "2026-12-29T06:32:46.128Z"
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "DW.de",
+          "tvg-name": "DW English",
+          "tvg-logo": "",
+          "tvg-country": "DE",
+          "tvg-language": "English",
+          "group-title": "Documentary"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "nasatv.us-b9aa61754e",
+      "sourceIndex": 6,
+      "tvgId": "NASATV.us",
+      "name": "NASA TV Public",
+      "tvgName": "NASA TV Public",
+      "logo": "",
+      "country": "US",
+      "language": "English",
+      "category": "Science",
+      "publicUrl": "http://127.0.0.1:48987/live/hls/nasa/index.m3u8",
+      "hasSensitiveUrl": false,
+      "status": "WORKING",
+      "statusReason": "Media verified in 24ms (hls).",
+      "httpStatus": 200,
+      "responseTimeMs": 24,
+      "timeToFirstByteMs": 22,
+      "mediaDataReceived": true,
+      "probeMethod": "hls",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 1,
+      "successfulAttempts": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.138Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 22,
+          "timeToFirstByteMs": 22,
+          "totalDurationMs": 24,
+          "mediaReceived": true,
+          "accessible": true,
+          "errorCode": null,
+          "errorMessage": null,
+          "probe": {
+            "method": "hls",
+            "mediaDataReceived": true,
+            "bytesSampled": 1574,
+            "contentType": "application/vnd.apple.mpegurl",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": true
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:46.163Z",
+      "error": null,
+      "history": {
+        "consecutiveFailures": 0,
+        "totalChecks": 1,
+        "uptimePercent": 100,
+        "recentStatuses": [
+          "WORKING"
+        ],
+        "lastWorkingAt": "2026-12-29T06:32:46.163Z"
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "NASATV.us",
+          "tvg-name": "NASA TV Public",
+          "tvg-logo": "",
+          "tvg-country": "US",
+          "tvg-language": "English",
+          "group-title": "Science",
+          "x-orbital": "iss"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "slowcinema.uk-44aed46c97",
+      "sourceIndex": 7,
+      "tvgId": "SlowCinema.uk",
+      "name": "Archive Cinema Classic",
+      "tvgName": "Archive Cinema",
+      "logo": "",
+      "country": "GB",
+      "language": "English",
+      "category": "Movies",
+      "publicUrl": "http://127.0.0.1:48987/live/ts/slow-cinema",
+      "hasSensitiveUrl": false,
+      "status": "SLOW",
+      "statusReason": "Stream delivered media in 953ms (above 700ms threshold).",
+      "httpStatus": 200,
+      "responseTimeMs": 953,
+      "timeToFirstByteMs": 953,
+      "mediaDataReceived": true,
+      "probeMethod": "mpeg-ts",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 1,
+      "successfulAttempts": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.151Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 953,
+          "timeToFirstByteMs": 953,
+          "totalDurationMs": 953,
+          "mediaReceived": true,
+          "accessible": true,
+          "errorCode": null,
+          "errorMessage": null,
+          "probe": {
+            "method": "mpeg-ts",
+            "mediaDataReceived": true,
+            "bytesSampled": 1504,
+            "contentType": "video/mp2t",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:47.104Z",
+      "error": null,
+      "history": {
+        "consecutiveFailures": 0,
+        "totalChecks": 1,
+        "uptimePercent": 100,
+        "recentStatuses": [
+          "SLOW"
+        ],
+        "lastWorkingAt": "2026-12-29T06:32:47.104Z"
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "SlowCinema.uk",
+          "tvg-name": "Archive Cinema",
+          "tvg-logo": "",
+          "tvg-country": "GB",
+          "tvg-language": "English",
+          "group-title": "Movies"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "regionalmusic.in-132345b2bc",
+      "sourceIndex": 8,
+      "tvgId": "RegionalMusic.in",
+      "name": "Melody Asia HD",
+      "tvgName": "Melody Asia",
+      "logo": "",
+      "country": "IN",
+      "language": "Tamil",
+      "category": "Music",
+      "publicUrl": "http://127.0.0.1:48987/live/hls/slow-melody/index.m3u8",
+      "hasSensitiveUrl": false,
+      "status": "SLOW",
+      "statusReason": "Stream delivered media in 956ms (above 700ms threshold).",
+      "httpStatus": 200,
+      "responseTimeMs": 956,
+      "timeToFirstByteMs": 954,
+      "mediaDataReceived": true,
+      "probeMethod": "hls",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 1,
+      "successfulAttempts": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.165Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 954,
+          "timeToFirstByteMs": 954,
+          "totalDurationMs": 956,
+          "mediaReceived": true,
+          "accessible": true,
+          "errorCode": null,
+          "errorMessage": null,
+          "probe": {
+            "method": "hls",
+            "mediaDataReceived": true,
+            "bytesSampled": 1574,
+            "contentType": "application/vnd.apple.mpegurl",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": true
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:47.121Z",
+      "error": null,
+      "history": {
+        "consecutiveFailures": 0,
+        "totalChecks": 1,
+        "uptimePercent": 100,
+        "recentStatuses": [
+          "SLOW"
+        ],
+        "lastWorkingAt": "2026-12-29T06:32:47.121Z"
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "RegionalMusic.in",
+          "tvg-name": "Melody Asia",
+          "tvg-logo": "",
+          "tvg-country": "IN",
+          "tvg-language": "Tamil",
+          "group-title": "Music"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "flakysports.eu-f2242c715a",
+      "sourceIndex": 9,
+      "tvgId": "FlakySports.eu",
+      "name": "Euro Sports Feed",
+      "tvgName": "Euro Sports Feed",
+      "logo": "",
+      "country": "ES",
+      "language": "Spanish",
+      "category": "Sports",
+      "publicUrl": "http://127.0.0.1:48987/live/ts/unstable-sports",
+      "hasSensitiveUrl": false,
+      "status": "UNSTABLE",
+      "statusReason": "Succeeded on retry (1/2 attempts passed).",
+      "httpStatus": 200,
+      "responseTimeMs": 3,
+      "timeToFirstByteMs": 3,
+      "mediaDataReceived": true,
+      "probeMethod": "mpeg-ts",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 2,
+      "successfulAttempts": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.181Z",
+          "connected": true,
+          "httpStatus": 503,
+          "connectLatencyMs": 2,
+          "timeToFirstByteMs": null,
+          "totalDurationMs": 2,
+          "mediaReceived": false,
+          "accessible": false,
+          "errorCode": "HTTP_503",
+          "errorMessage": "Stream returned HTTP 503",
+          "probe": {
+            "method": "none",
+            "mediaDataReceived": false,
+            "bytesSampled": 0,
+            "contentType": "text/plain",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        },
+        {
+          "attempt": 2,
+          "timestamp": "2026-12-29T06:32:46.266Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 3,
+          "timeToFirstByteMs": 3,
+          "totalDurationMs": 3,
+          "mediaReceived": true,
+          "accessible": true,
+          "errorCode": null,
+          "errorMessage": null,
+          "probe": {
+            "method": "mpeg-ts",
+            "mediaDataReceived": true,
+            "bytesSampled": 1504,
+            "contentType": "video/mp2t",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:46.270Z",
+      "error": null,
+      "history": {
+        "consecutiveFailures": 1,
+        "totalChecks": 1,
+        "uptimePercent": 0,
+        "recentStatuses": [
+          "UNSTABLE"
+        ],
+        "lastWorkingAt": null
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "FlakySports.eu",
+          "tvg-name": "Euro Sports Feed",
+          "tvg-logo": "",
+          "tvg-country": "ES",
+          "tvg-language": "Spanish",
+          "group-title": "Sports"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "tokenfeed.us-77a1863e1f",
+      "sourceIndex": 10,
+      "tvgId": "TokenFeed.us",
+      "name": "Auth Token Test",
+      "tvgName": "Auth Token Test",
+      "logo": "",
+      "country": "US",
+      "language": "English",
+      "category": "News",
+      "publicUrl": "http://127.0.0.1:48987/live/ts/token-test?token=REDACTED&sig=REDACTED",
+      "hasSensitiveUrl": true,
+      "status": "WORKING",
+      "statusReason": "Media verified in 3ms (mpeg-ts).",
+      "httpStatus": 200,
+      "responseTimeMs": 3,
+      "timeToFirstByteMs": 2,
+      "mediaDataReceived": true,
+      "probeMethod": "mpeg-ts",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 1,
+      "successfulAttempts": 1,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.196Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 2,
+          "timeToFirstByteMs": 2,
+          "totalDurationMs": 3,
+          "mediaReceived": true,
+          "accessible": true,
+          "errorCode": null,
+          "errorMessage": null,
+          "probe": {
+            "method": "mpeg-ts",
+            "mediaDataReceived": true,
+            "bytesSampled": 1504,
+            "contentType": "video/mp2t",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:46.199Z",
+      "error": null,
+      "history": {
+        "consecutiveFailures": 0,
+        "totalChecks": 1,
+        "uptimePercent": 100,
+        "recentStatuses": [
+          "WORKING"
+        ],
+        "lastWorkingAt": "2026-12-29T06:32:46.199Z"
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "TokenFeed.us",
+          "tvg-name": "Auth Token Test",
+          "tvg-logo": "",
+          "tvg-country": "US",
+          "tvg-language": "English",
+          "group-title": "News"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "geoasia.sg-82a577deb3",
+      "sourceIndex": 11,
+      "tvgId": "GeoAsia.sg",
+      "name": "ASEAN Live TV",
+      "tvgName": "ASEAN Live TV",
+      "logo": "",
+      "country": "SG",
+      "language": "English",
+      "category": "Entertainment",
+      "publicUrl": "http://127.0.0.1:48987/geo/restricted-asia",
+      "hasSensitiveUrl": false,
+      "status": "REGION_RESTRICTED",
+      "statusReason": "Failed primary check but verified reachable from: Bangladesh, India, Singapore.",
+      "httpStatus": 403,
+      "responseTimeMs": 142,
+      "timeToFirstByteMs": null,
+      "mediaDataReceived": false,
+      "probeMethod": "none",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 2,
+      "successfulAttempts": 0,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.211Z",
+          "connected": true,
+          "httpStatus": 403,
+          "connectLatencyMs": 2,
+          "timeToFirstByteMs": null,
+          "totalDurationMs": 2,
+          "mediaReceived": false,
+          "accessible": false,
+          "errorCode": "HTTP_403",
+          "errorMessage": "Stream returned HTTP 403",
+          "probe": {
+            "method": "none",
+            "mediaDataReceived": false,
+            "bytesSampled": 0,
+            "contentType": "text/plain",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        },
+        {
+          "attempt": 2,
+          "timestamp": "2026-12-29T06:32:46.296Z",
+          "connected": true,
+          "httpStatus": 403,
+          "connectLatencyMs": 2,
+          "timeToFirstByteMs": null,
+          "totalDurationMs": 2,
+          "mediaReceived": false,
+          "accessible": false,
+          "errorCode": "HTTP_403",
+          "errorMessage": "Stream returned HTTP 403",
+          "probe": {
+            "method": "none",
+            "mediaDataReceived": false,
+            "bytesSampled": 0,
+            "contentType": "text/plain",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [
+        {
+          "region": "bd",
+          "regionName": "Bangladesh",
+          "status": "AVAILABLE",
+          "httpStatus": 200,
+          "responseTimeMs": 142,
+          "mediaReceived": true,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-bd",
+          "error": null
+        },
+        {
+          "region": "in",
+          "regionName": "India",
+          "status": "AVAILABLE",
+          "httpStatus": 200,
+          "responseTimeMs": 118,
+          "mediaReceived": true,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-in",
+          "error": null
+        },
+        {
+          "region": "sg",
+          "regionName": "Singapore",
+          "status": "AVAILABLE",
+          "httpStatus": 200,
+          "responseTimeMs": 64,
+          "mediaReceived": true,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-sg",
+          "error": null
+        },
+        {
+          "region": "us",
+          "regionName": "United States",
+          "status": "UNAVAILABLE",
+          "httpStatus": 403,
+          "responseTimeMs": 210,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-us",
+          "error": "HTTP 403 geo-restricted"
+        },
+        {
+          "region": "eu",
+          "regionName": "Europe",
+          "status": "UNAVAILABLE",
+          "httpStatus": 403,
+          "responseTimeMs": 195,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-eu",
+          "error": "HTTP 403 geo-restricted"
+        }
+      ],
+      "lastCheckedAt": "2026-12-29T06:32:46.298Z",
+      "error": "Stream returned HTTP 403",
+      "history": {
+        "consecutiveFailures": 1,
+        "totalChecks": 1,
+        "uptimePercent": 0,
+        "recentStatuses": [
+          "REGION_RESTRICTED"
+        ],
+        "lastWorkingAt": null
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "GeoAsia.sg",
+          "tvg-name": "ASEAN Live TV",
+          "tvg-logo": "",
+          "tvg-country": "SG",
+          "tvg-language": "English",
+          "group-title": "Entertainment",
+          "x-geo-hint": "apac"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "geobd.bd-8eb035b38b",
+      "sourceIndex": 12,
+      "tvgId": "GeoBD.bd",
+      "name": "Dhaka Sports One",
+      "tvgName": "Dhaka Sports One",
+      "logo": "",
+      "country": "BD",
+      "language": "Bengali",
+      "category": "Sports",
+      "publicUrl": "http://127.0.0.1:48987/geo/restricted-bd",
+      "hasSensitiveUrl": false,
+      "status": "REGION_RESTRICTED",
+      "statusReason": "Failed primary check but verified reachable from: Bangladesh, India.",
+      "httpStatus": 403,
+      "responseTimeMs": 52,
+      "timeToFirstByteMs": null,
+      "mediaDataReceived": false,
+      "probeMethod": "none",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 2,
+      "successfulAttempts": 0,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.226Z",
+          "connected": true,
+          "httpStatus": 403,
+          "connectLatencyMs": 3,
+          "timeToFirstByteMs": null,
+          "totalDurationMs": 3,
+          "mediaReceived": false,
+          "accessible": false,
+          "errorCode": "HTTP_403",
+          "errorMessage": "Stream returned HTTP 403",
+          "probe": {
+            "method": "none",
+            "mediaDataReceived": false,
+            "bytesSampled": 0,
+            "contentType": "text/plain",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        },
+        {
+          "attempt": 2,
+          "timestamp": "2026-12-29T06:32:46.314Z",
+          "connected": true,
+          "httpStatus": 403,
+          "connectLatencyMs": 4,
+          "timeToFirstByteMs": null,
+          "totalDurationMs": 4,
+          "mediaReceived": false,
+          "accessible": false,
+          "errorCode": "HTTP_403",
+          "errorMessage": "Stream returned HTTP 403",
+          "probe": {
+            "method": "none",
+            "mediaDataReceived": false,
+            "bytesSampled": 0,
+            "contentType": "text/plain",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [
+        {
+          "region": "bd",
+          "regionName": "Bangladesh",
+          "status": "AVAILABLE",
+          "httpStatus": 200,
+          "responseTimeMs": 52,
+          "mediaReceived": true,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-bd",
+          "error": null
+        },
+        {
+          "region": "in",
+          "regionName": "India",
+          "status": "SLOW",
+          "httpStatus": 200,
+          "responseTimeMs": 680,
+          "mediaReceived": true,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-in",
+          "error": null
+        },
+        {
+          "region": "sg",
+          "regionName": "Singapore",
+          "status": "UNAVAILABLE",
+          "httpStatus": 403,
+          "responseTimeMs": 160,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-sg",
+          "error": "HTTP 403 geo-restricted"
+        },
+        {
+          "region": "us",
+          "regionName": "United States",
+          "status": "UNAVAILABLE",
+          "httpStatus": 403,
+          "responseTimeMs": 290,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-us",
+          "error": "HTTP 403 geo-restricted"
+        },
+        {
+          "region": "eu",
+          "regionName": "Europe",
+          "status": "UNAVAILABLE",
+          "httpStatus": 403,
+          "responseTimeMs": 245,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-eu",
+          "error": "HTTP 403 geo-restricted"
+        }
+      ],
+      "lastCheckedAt": "2026-12-29T06:32:46.318Z",
+      "error": "Stream returned HTTP 403",
+      "history": {
+        "consecutiveFailures": 1,
+        "totalChecks": 1,
+        "uptimePercent": 0,
+        "recentStatuses": [
+          "REGION_RESTRICTED"
+        ],
+        "lastWorkingAt": null
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "GeoBD.bd",
+          "tvg-name": "Dhaka Sports One",
+          "tvg-logo": "",
+          "tvg-country": "BD",
+          "tvg-language": "Bengali",
+          "group-title": "Sports",
+          "x-geo-hint": "bd-in"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "fake200.us-dd629d6cd5",
+      "sourceIndex": 13,
+      "tvgId": "Fake200.us",
+      "name": "Offline Landing Page",
+      "tvgName": "Offline Landing Page",
+      "logo": "",
+      "country": "US",
+      "language": "English",
+      "category": "Entertainment",
+      "publicUrl": "http://127.0.0.1:48987/dead/html-200",
+      "hasSensitiveUrl": false,
+      "status": "UNAVAILABLE",
+      "statusReason": "Endpoint returned HTTP 200 without valid media stream data",
+      "httpStatus": 200,
+      "responseTimeMs": 3,
+      "timeToFirstByteMs": 3,
+      "mediaDataReceived": false,
+      "probeMethod": "none",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 2,
+      "successfulAttempts": 0,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.241Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 3,
+          "timeToFirstByteMs": 3,
+          "totalDurationMs": 3,
+          "mediaReceived": false,
+          "accessible": false,
+          "errorCode": "NO_MEDIA_DATA",
+          "errorMessage": "Endpoint returned HTTP 200 without valid media stream data",
+          "probe": {
+            "method": "none",
+            "mediaDataReceived": false,
+            "bytesSampled": 64,
+            "contentType": "text/html",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        },
+        {
+          "attempt": 2,
+          "timestamp": "2026-12-29T06:32:46.316Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 3,
+          "timeToFirstByteMs": 3,
+          "totalDurationMs": 3,
+          "mediaReceived": false,
+          "accessible": false,
+          "errorCode": "NO_MEDIA_DATA",
+          "errorMessage": "Endpoint returned HTTP 200 without valid media stream data",
+          "probe": {
+            "method": "none",
+            "mediaDataReceived": false,
+            "bytesSampled": 64,
+            "contentType": "text/html",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        }
+      ],
+      "regionalVerificationPending": true,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:46.319Z",
+      "error": "Endpoint returned HTTP 200 without valid media stream data",
+      "history": {
+        "consecutiveFailures": 1,
+        "totalChecks": 1,
+        "uptimePercent": 0,
+        "recentStatuses": [
+          "UNAVAILABLE"
+        ],
+        "lastWorkingAt": null
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "Fake200.us",
+          "tvg-name": "Offline Landing Page",
+          "tvg-logo": "",
+          "tvg-country": "US",
+          "tvg-language": "English",
+          "group-title": "Entertainment"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "emptyhls.jp-290354bd2c",
+      "sourceIndex": 14,
+      "tvgId": "EmptyHls.jp",
+      "name": "Empty Manifest Feed",
+      "tvgName": "Empty Manifest Feed",
+      "logo": "",
+      "country": "JP",
+      "language": "Japanese",
+      "category": "Culture",
+      "publicUrl": "http://127.0.0.1:48987/dead/empty-hls.m3u8",
+      "hasSensitiveUrl": false,
+      "status": "UNAVAILABLE",
+      "statusReason": "HLS playlist returned HTTP 200 but contains no media segments",
+      "httpStatus": 200,
+      "responseTimeMs": 2,
+      "timeToFirstByteMs": 2,
+      "mediaDataReceived": false,
+      "probeMethod": "hls",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 2,
+      "successfulAttempts": 0,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.270Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 1,
+          "timeToFirstByteMs": 1,
+          "totalDurationMs": 2,
+          "mediaReceived": false,
+          "accessible": false,
+          "errorCode": "EMPTY_HLS",
+          "errorMessage": "HLS playlist returned HTTP 200 but contains no media segments",
+          "probe": {
+            "method": "hls",
+            "mediaDataReceived": false,
+            "bytesSampled": 25,
+            "contentType": "application/vnd.apple.mpegurl",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        },
+        {
+          "attempt": 2,
+          "timestamp": "2026-12-29T06:32:46.340Z",
+          "connected": true,
+          "httpStatus": 200,
+          "connectLatencyMs": 2,
+          "timeToFirstByteMs": 2,
+          "totalDurationMs": 2,
+          "mediaReceived": false,
+          "accessible": false,
+          "errorCode": "EMPTY_HLS",
+          "errorMessage": "HLS playlist returned HTTP 200 but contains no media segments",
+          "probe": {
+            "method": "hls",
+            "mediaDataReceived": false,
+            "bytesSampled": 25,
+            "contentType": "application/vnd.apple.mpegurl",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        }
+      ],
+      "regionalVerificationPending": true,
+      "regionalResults": [],
+      "lastCheckedAt": "2026-12-29T06:32:46.342Z",
+      "error": "HLS playlist returned HTTP 200 but contains no media segments",
+      "history": {
+        "consecutiveFailures": 1,
+        "totalChecks": 1,
+        "uptimePercent": 0,
+        "recentStatuses": [
+          "UNAVAILABLE"
+        ],
+        "lastWorkingAt": null
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "EmptyHls.jp",
+          "tvg-name": "Empty Manifest Feed",
+          "tvg-logo": "",
+          "tvg-country": "JP",
+          "tvg-language": "Japanese",
+          "group-title": "Culture"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "dead404.de-1481d0fa26",
+      "sourceIndex": 15,
+      "tvgId": "Dead404.de",
+      "name": "Retired Test Card",
+      "tvgName": "Retired Test Card",
+      "logo": "",
+      "country": "DE",
+      "language": "German",
+      "category": "General",
+      "publicUrl": "http://127.0.0.1:48987/dead/not-found",
+      "hasSensitiveUrl": false,
+      "status": "UNAVAILABLE",
+      "statusReason": "Unavailable across primary and all 5 regional runners.",
+      "httpStatus": 404,
+      "responseTimeMs": 3,
+      "timeToFirstByteMs": null,
+      "mediaDataReceived": false,
+      "probeMethod": "none",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 1,
+      "successfulAttempts": 0,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.298Z",
+          "connected": true,
+          "httpStatus": 404,
+          "connectLatencyMs": 3,
+          "timeToFirstByteMs": null,
+          "totalDurationMs": 3,
+          "mediaReceived": false,
+          "accessible": false,
+          "errorCode": "HTTP_404",
+          "errorMessage": "Stream returned HTTP 404",
+          "probe": {
+            "method": "none",
+            "mediaDataReceived": false,
+            "bytesSampled": 0,
+            "contentType": "text/plain",
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [
+        {
+          "region": "bd",
+          "regionName": "Bangladesh",
+          "status": "UNAVAILABLE",
+          "httpStatus": 404,
+          "responseTimeMs": 180,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-bd",
+          "error": "HTTP 404"
+        },
+        {
+          "region": "in",
+          "regionName": "India",
+          "status": "UNAVAILABLE",
+          "httpStatus": 404,
+          "responseTimeMs": 145,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-in",
+          "error": "HTTP 404"
+        },
+        {
+          "region": "sg",
+          "regionName": "Singapore",
+          "status": "UNAVAILABLE",
+          "httpStatus": 404,
+          "responseTimeMs": 92,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-sg",
+          "error": "HTTP 404"
+        },
+        {
+          "region": "us",
+          "regionName": "United States",
+          "status": "UNAVAILABLE",
+          "httpStatus": 404,
+          "responseTimeMs": 120,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-us",
+          "error": "HTTP 404"
+        },
+        {
+          "region": "eu",
+          "regionName": "Europe",
+          "status": "UNAVAILABLE",
+          "httpStatus": 404,
+          "responseTimeMs": 74,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-eu",
+          "error": "HTTP 404"
+        }
+      ],
+      "lastCheckedAt": "2026-12-29T06:32:46.301Z",
+      "error": "Stream returned HTTP 404",
+      "history": {
+        "consecutiveFailures": 1,
+        "totalChecks": 1,
+        "uptimePercent": 0,
+        "recentStatuses": [
+          "UNAVAILABLE"
+        ],
+        "lastWorkingAt": null
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "Dead404.de",
+          "tvg-name": "Retired Test Card",
+          "tvg-logo": "",
+          "tvg-country": "DE",
+          "tvg-language": "German",
+          "group-title": "General"
+        },
+        "extraDirectives": []
+      }
+    },
+    {
+      "id": "timeoutfeed.eu-1efa69c538",
+      "sourceIndex": 16,
+      "tvgId": "TimeoutFeed.eu",
+      "name": "Unresponsive Relay",
+      "tvgName": "Unresponsive Relay",
+      "logo": "",
+      "country": "IT",
+      "language": "Italian",
+      "category": "Regional",
+      "publicUrl": "http://127.0.0.1:48987/timeout/hang",
+      "hasSensitiveUrl": false,
+      "status": "INCONCLUSIVE",
+      "statusReason": "Primary check failed and 4 regional verification(s) were inconclusive.",
+      "httpStatus": null,
+      "responseTimeMs": 1803,
+      "timeToFirstByteMs": null,
+      "mediaDataReceived": false,
+      "probeMethod": "none",
+      "codecVideo": null,
+      "codecAudio": null,
+      "resolution": null,
+      "attemptsCount": 2,
+      "successfulAttempts": 0,
+      "attempts": [
+        {
+          "attempt": 1,
+          "timestamp": "2026-12-29T06:32:46.314Z",
+          "connected": false,
+          "httpStatus": null,
+          "connectLatencyMs": null,
+          "timeToFirstByteMs": null,
+          "totalDurationMs": 1804,
+          "mediaReceived": false,
+          "accessible": false,
+          "errorCode": "CONNECT_TIMEOUT",
+          "errorMessage": "Connection timeout",
+          "probe": {
+            "method": "none",
+            "mediaDataReceived": false,
+            "bytesSampled": 0,
+            "contentType": null,
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        },
+        {
+          "attempt": 2,
+          "timestamp": "2026-12-29T06:32:48.199Z",
+          "connected": false,
+          "httpStatus": null,
+          "connectLatencyMs": null,
+          "timeToFirstByteMs": null,
+          "totalDurationMs": 1803,
+          "mediaReceived": false,
+          "accessible": false,
+          "errorCode": "CONNECT_TIMEOUT",
+          "errorMessage": "Connection timeout",
+          "probe": {
+            "method": "none",
+            "mediaDataReceived": false,
+            "bytesSampled": 0,
+            "contentType": null,
+            "codecVideo": null,
+            "codecAudio": null,
+            "resolution": null,
+            "segmentChecked": false
+          }
+        }
+      ],
+      "regionalVerificationPending": false,
+      "regionalResults": [
+        {
+          "region": "bd",
+          "regionName": "Bangladesh",
+          "status": "INCONCLUSIVE",
+          "httpStatus": null,
+          "responseTimeMs": null,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-bd",
+          "error": "Runner timeout"
+        },
+        {
+          "region": "in",
+          "regionName": "India",
+          "status": "UNAVAILABLE",
+          "httpStatus": 504,
+          "responseTimeMs": 2500,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-in",
+          "error": "Gateway timeout"
+        },
+        {
+          "region": "sg",
+          "regionName": "Singapore",
+          "status": "INCONCLUSIVE",
+          "httpStatus": null,
+          "responseTimeMs": null,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-sg",
+          "error": "Runner timeout"
+        },
+        {
+          "region": "us",
+          "regionName": "United States",
+          "status": "INCONCLUSIVE",
+          "httpStatus": null,
+          "responseTimeMs": null,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-us",
+          "error": "Runner timeout"
+        },
+        {
+          "region": "eu",
+          "regionName": "Europe",
+          "status": "INCONCLUSIVE",
+          "httpStatus": null,
+          "responseTimeMs": null,
+          "mediaReceived": false,
+          "checkedAt": "2026-12-29T06:32:45.894Z",
+          "runnerId": "fixture-eu",
+          "error": "Runner timeout"
+        }
+      ],
+      "lastCheckedAt": "2026-12-29T06:32:50.002Z",
+      "error": "Connection timeout",
+      "history": {
+        "consecutiveFailures": 1,
+        "totalChecks": 1,
+        "uptimePercent": 0,
+        "recentStatuses": [
+          "INCONCLUSIVE"
+        ],
+        "lastWorkingAt": null
+      },
+      "metadata": {
+        "duration": "-1",
+        "attributes": {
+          "tvg-id": "TimeoutFeed.eu",
+          "tvg-name": "Unresponsive Relay",
+          "tvg-logo": "",
+          "tvg-country": "IT",
+          "tvg-language": "Italian",
+          "group-title": "Regional"
+        },
+        "extraDirectives": []
+      }
+    }
+  ]
+}

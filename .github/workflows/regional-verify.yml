@@ -1,0 +1,72 @@
+name: Multi-Region Verification Matrix
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_channels:
+        description: 'Optional channel limit per region (0 = all)'
+        required: false
+        default: '50'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hikaru-regional-verify
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify from ${{ matrix.region_name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - region: bd
+            region_name: Bangladesh
+            runner_label: self-hosted-bd
+          - region: in
+            region_name: India
+            runner_label: self-hosted-in
+          - region: sg
+            region_name: Singapore
+            runner_label: self-hosted-sg
+          - region: us
+            region_name: United States
+            runner_label: ubuntu-latest
+          - region: eu
+            region_name: Europe
+            runner_label: self-hosted-eu
+    # Replace runner_label with authorized self-hosted runners configured for each country.
+    # Only the default GitHub-hosted runner (ubuntu-latest) is active unless self-hosted runners exist.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    if: matrix.region == 'us' || vars[format('HIKARU_ENABLE_REGION_{0}', matrix.region)] == 'true'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+
+      - name: Run regional verification probe
+        env:
+          IPTV_SOURCE_URL: ${{ secrets.IPTV_SOURCE_URL || vars.IPTV_SOURCE_URL || 'https://iptv-org.github.io/iptv/index.m3u' }}
+        run: |
+          npx tsx scripts/check-region.ts \
+            --region "${{ matrix.region }}" \
+            --max-channels "${{ inputs.max_channels }}" \
+            --out "regional-results/${{ matrix.region }}.json"
+
+      - name: Upload regional verification artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: regional-result-${{ matrix.region }}
+          path: regional-results/${{ matrix.region }}.json
+          retention-days: 7

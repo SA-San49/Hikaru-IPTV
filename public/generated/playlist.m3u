@@ -1,0 +1,17 @@
+#EXTM3U url-tvg="https://epg.example.invalid/guide.xml" x-hikaru-fixture="local-verification"
+#EXTINF:-1 tvg-id="NHKWorld.jp" tvg-name="NHK World Japan" tvg-logo="" tvg-country="JP" tvg-language="English" group-title="News" x-hikaru-source="public-fta" x-stream-tier="primary",NHK World Japan
+#EXTVLCOPT:http-user-agent=HikaruTestPlayer/1.0
+http://127.0.0.1:48987/live/hls/nhk/index.m3u8
+#EXTINF:-1 tvg-id="BTV.bd" tvg-name="BTV National" tvg-logo="" tvg-country="BD" tvg-language="Bengali" group-title="General" x-hikaru-source="public-fta",BTV National
+http://127.0.0.1:48987/live/hls/btv/index.m3u8
+#EXTINF:-1 tvg-id="DDNews.in" tvg-name="DD News" tvg-logo="" tvg-country="IN" tvg-language="Hindi" group-title="News" x-epg-shift="+05:30",DD News India
+http://127.0.0.1:48987/live/ts/ddnews
+#EXTINF:-1 tvg-id="CNA.sg" tvg-name="CNA Asia" tvg-logo="" tvg-country="SG" tvg-language="English" group-title="News" x-quality="1080p",CNA Singapore
+http://127.0.0.1:48987/live/hls/cna/index.m3u8
+#EXTINF:-1 tvg-id="France24.fr" tvg-name="France 24 English" tvg-logo="" tvg-country="FR" tvg-language="English" group-title="News",France 24 English
+#KODIPROP:inputstream.adaptive.manifest_type=hls
+http://127.0.0.1:48987/live/hls/france24/index.m3u8
+#EXTINF:-1 tvg-id="DW.de" tvg-name="DW English" tvg-logo="" tvg-country="DE" tvg-language="English" group-title="Documentary",DW Documentary HD
+http://127.0.0.1:48987/live/ts/dw-hd
+#EXTINF:-1 tvg-id="NASATV.us" tvg-name="NASA TV Public" tvg-logo="" tvg-country="US" tvg-language="English" group-title="Science" x-orbital="iss",NASA TV Public
+http://127.0.0.1:48987/live/hls/nasa/index.m3u8

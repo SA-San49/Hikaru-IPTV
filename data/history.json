@@ -1,0 +1,223 @@
+{
+  "schemaVersion": "1.0.0",
+  "updatedAt": "2026-12-29T06:32:50.002Z",
+  "snapshots": [
+    {
+      "timestamp": "2026-12-29T06:32:50.002Z",
+      "total": 17,
+      "working": 8,
+      "slow": 2,
+      "unstable": 1,
+      "regionRestricted": 2,
+      "unavailable": 3,
+      "inconclusive": 1,
+      "avgResponseTimeMs": 220
+    }
+  ],
+  "channels": {
+    "ddnews.in-880e8ef846": {
+      "channelId": "ddnews.in-880e8ef846",
+      "recentStatuses": [
+        "WORKING"
+      ],
+      "consecutiveFailures": 0,
+      "totalChecks": 1,
+      "totalSuccesses": 1,
+      "avgLatencyMs": 37,
+      "lastWorkingAt": "2026-12-29T06:32:46.113Z",
+      "lastCheckedAt": "2026-12-29T06:32:46.113Z"
+    },
+    "nhkworld.jp-c0b94a1681": {
+      "channelId": "nhkworld.jp-c0b94a1681",
+      "recentStatuses": [
+        "WORKING"
+      ],
+      "consecutiveFailures": 0,
+      "totalChecks": 1,
+      "totalSuccesses": 1,
+      "avgLatencyMs": 73,
+      "lastWorkingAt": "2026-12-29T06:32:46.119Z",
+      "lastCheckedAt": "2026-12-29T06:32:46.119Z"
+    },
+    "btv.bd-a1bc6595df": {
+      "channelId": "btv.bd-a1bc6595df",
+      "recentStatuses": [
+        "WORKING"
+      ],
+      "consecutiveFailures": 0,
+      "totalChecks": 1,
+      "totalSuccesses": 1,
+      "avgLatencyMs": 64,
+      "lastWorkingAt": "2026-12-29T06:32:46.125Z",
+      "lastCheckedAt": "2026-12-29T06:32:46.125Z"
+    },
+    "dw.de-8bde2ea11f": {
+      "channelId": "dw.de-8bde2ea11f",
+      "recentStatuses": [
+        "WORKING"
+      ],
+      "consecutiveFailures": 0,
+      "totalChecks": 1,
+      "totalSuccesses": 1,
+      "avgLatencyMs": 8,
+      "lastWorkingAt": "2026-12-29T06:32:46.128Z",
+      "lastCheckedAt": "2026-12-29T06:32:46.128Z"
+    },
+    "cna.sg-5771013973": {
+      "channelId": "cna.sg-5771013973",
+      "recentStatuses": [
+        "WORKING"
+      ],
+      "consecutiveFailures": 0,
+      "totalChecks": 1,
+      "totalSuccesses": 1,
+      "avgLatencyMs": 40,
+      "lastWorkingAt": "2026-12-29T06:32:46.143Z",
+      "lastCheckedAt": "2026-12-29T06:32:46.143Z"
+    },
+    "france24.fr-44c267c96e": {
+      "channelId": "france24.fr-44c267c96e",
+      "recentStatuses": [
+        "WORKING"
+      ],
+      "consecutiveFailures": 0,
+      "totalChecks": 1,
+      "totalSuccesses": 1,
+      "avgLatencyMs": 39,
+      "lastWorkingAt": "2026-12-29T06:32:46.148Z",
+      "lastCheckedAt": "2026-12-29T06:32:46.148Z"
+    },
+    "nasatv.us-b9aa61754e": {
+      "channelId": "nasatv.us-b9aa61754e",
+      "recentStatuses": [
+        "WORKING"
+      ],
+      "consecutiveFailures": 0,
+      "totalChecks": 1,
+      "totalSuccesses": 1,
+      "avgLatencyMs": 24,
+      "lastWorkingAt": "2026-12-29T06:32:46.163Z",
+      "lastCheckedAt": "2026-12-29T06:32:46.163Z"
+    },
+    "tokenfeed.us-77a1863e1f": {
+      "channelId": "tokenfeed.us-77a1863e1f",
+      "recentStatuses": [
+        "WORKING"
+      ],
+      "consecutiveFailures": 0,
+      "totalChecks": 1,
+      "totalSuccesses": 1,
+      "avgLatencyMs": 3,
+      "lastWorkingAt": "2026-12-29T06:32:46.199Z",
+      "lastCheckedAt": "2026-12-29T06:32:46.199Z"
+    },
+    "flakysports.eu-f2242c715a": {
+      "channelId": "flakysports.eu-f2242c715a",
+      "recentStatuses": [
+        "UNSTABLE"
+      ],
+      "consecutiveFailures": 1,
+      "totalChecks": 1,
+      "totalSuccesses": 0,
+      "avgLatencyMs": null,
+      "lastWorkingAt": null,
+      "lastCheckedAt": "2026-12-29T06:32:46.270Z"
+    },
+    "geoasia.sg-82a577deb3": {
+      "channelId": "geoasia.sg-82a577deb3",
+      "recentStatuses": [
+        "REGION_RESTRICTED"
+      ],
+      "consecutiveFailures": 1,
+      "totalChecks": 1,
+      "totalSuccesses": 0,
+      "avgLatencyMs": null,
+      "lastWorkingAt": null,
+      "lastCheckedAt": "2026-12-29T06:32:46.298Z"
+    },
+    "dead404.de-1481d0fa26": {
+      "channelId": "dead404.de-1481d0fa26",
+      "recentStatuses": [
+        "UNAVAILABLE"
+      ],
+      "consecutiveFailures": 1,
+      "totalChecks": 1,
+      "totalSuccesses": 0,
+      "avgLatencyMs": null,
+      "lastWorkingAt": null,
+      "lastCheckedAt": "2026-12-29T06:32:46.301Z"
+    },
+    "geobd.bd-8eb035b38b": {
+      "channelId": "geobd.bd-8eb035b38b",
+      "recentStatuses": [
+        "REGION_RESTRICTED"
+      ],
+      "consecutiveFailures": 1,
+      "totalChecks": 1,
+      "totalSuccesses": 0,
+      "avgLatencyMs": null,
+      "lastWorkingAt": null,
+      "lastCheckedAt": "2026-12-29T06:32:46.318Z"
+    },
+    "fake200.us-dd629d6cd5": {
+      "channelId": "fake200.us-dd629d6cd5",
+      "recentStatuses": [
+        "UNAVAILABLE"
+      ],
+      "consecutiveFailures": 1,
+      "totalChecks": 1,
+      "totalSuccesses": 0,
+      "avgLatencyMs": null,
+      "lastWorkingAt": null,
+      "lastCheckedAt": "2026-12-29T06:32:46.319Z"
+    },
+    "emptyhls.jp-290354bd2c": {
+      "channelId": "emptyhls.jp-290354bd2c",
+      "recentStatuses": [
+        "UNAVAILABLE"
+      ],
+      "consecutiveFailures": 1,
+      "totalChecks": 1,
+      "totalSuccesses": 0,
+      "avgLatencyMs": null,
+      "lastWorkingAt": null,
+      "lastCheckedAt": "2026-12-29T06:32:46.342Z"
+    },
+    "slowcinema.uk-44aed46c97": {
+      "channelId": "slowcinema.uk-44aed46c97",
+      "recentStatuses": [
+        "SLOW"
+      ],
+      "consecutiveFailures": 0,
+      "totalChecks": 1,
+      "totalSuccesses": 1,
+      "avgLatencyMs": 953,
+      "lastWorkingAt": "2026-12-29T06:32:47.104Z",
+      "lastCheckedAt": "2026-12-29T06:32:47.104Z"
+    },
+    "regionalmusic.in-132345b2bc": {
+      "channelId": "regionalmusic.in-132345b2bc",
+      "recentStatuses": [
+        "SLOW"
+      ],
+      "consecutiveFailures": 0,
+      "totalChecks": 1,
+      "totalSuccesses": 1,
+      "avgLatencyMs": 956,
+      "lastWorkingAt": "2026-12-29T06:32:47.121Z",
+      "lastCheckedAt": "2026-12-29T06:32:47.121Z"
+    },
+    "timeoutfeed.eu-1efa69c538": {
+      "channelId": "timeoutfeed.eu-1efa69c538",
+      "recentStatuses": [
+        "INCONCLUSIVE"
+      ],
+      "consecutiveFailures": 1,
+      "totalChecks": 1,
+      "totalSuccesses": 0,
+      "avgLatencyMs": null,
+      "lastWorkingAt": null,
+      "lastCheckedAt": "2026-12-29T06:32:50.002Z"
+    }
+  }
+}
