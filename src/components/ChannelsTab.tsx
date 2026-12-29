@@ -1,5 +1,5 @@
-import { Search, X } from 'lucide-react';
-import { useMemo } from 'react';
+import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ChannelHealthResult, HealthStatus } from '../core/types.ts';
 import { formatMs } from '../dashboardTypes.ts';
 import { ChannelLogo, StatusIndicator } from './ChannelPrimitives.tsx';
@@ -29,6 +29,8 @@ const STATUS_OPTIONS: Array<HealthStatus | 'ALL'> = [
   'INCONCLUSIVE',
 ];
 
+const PAGE_SIZE = 100;
+
 export function ChannelsTab({
   channels,
   searchQuery,
@@ -43,6 +45,9 @@ export function ChannelsTab({
   onCategoryFilterChange,
   onSelectChannel,
 }: ChannelsTabProps) {
+  const [qualityFilter, setQualityFilter] = useState<string>('ALL');
+  const [page, setPage] = useState<number>(1);
+
   const countries = useMemo(
     () => Array.from(new Set(channels.map((c) => c.country))).sort(),
     [channels]
@@ -55,6 +60,20 @@ export function ChannelsTab({
     () => Array.from(new Set(channels.map((c) => c.category))).sort(),
     [channels]
   );
+  const qualities = useMemo(() => {
+    const order = ['4K', '1440p', '1080p', '720p', '576p', '480p', '360p', '240p', 'Audio'];
+    const found = Array.from(
+      new Set(channels.map((c) => c.videoQuality).filter((q): q is string => Boolean(q)))
+    );
+    return found.sort((a, b) => {
+      const ia = order.indexOf(a);
+      const ib = order.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return b.localeCompare(a, undefined, { numeric: true });
+    });
+  }, [channels]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -63,20 +82,36 @@ export function ChannelsTab({
       if (countryFilter !== 'ALL' && ch.country !== countryFilter) return false;
       if (languageFilter !== 'ALL' && ch.language !== languageFilter) return false;
       if (categoryFilter !== 'ALL' && ch.category !== categoryFilter) return false;
+      if (qualityFilter !== 'ALL') {
+        if (qualityFilter === 'UNMEASURED' && ch.videoQuality) return false;
+        if (qualityFilter !== 'UNMEASURED' && ch.videoQuality !== qualityFilter) return false;
+      }
       if (q) {
-        const hay = `${ch.name} ${ch.tvgId} ${ch.country} ${ch.language} ${ch.category}`.toLowerCase();
+        const hay = `${ch.name} ${ch.tvgId} ${ch.country} ${ch.countryCode ?? ''} ${ch.language} ${ch.category} ${ch.videoQuality ?? ''} ${ch.resolution ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [channels, searchQuery, statusFilter, countryFilter, languageFilter, categoryFilter]);
+  }, [channels, searchQuery, statusFilter, countryFilter, languageFilter, categoryFilter, qualityFilter]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, statusFilter, countryFilter, languageFilter, categoryFilter, qualityFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const visible = useMemo(
+    () => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filtered, safePage]
+  );
 
   const hasFilters =
     Boolean(searchQuery.trim()) ||
     statusFilter !== 'ALL' ||
     countryFilter !== 'ALL' ||
     languageFilter !== 'ALL' ||
-    categoryFilter !== 'ALL';
+    categoryFilter !== 'ALL' ||
+    qualityFilter !== 'ALL';
 
   const resetFilters = () => {
     onSearchChange('');
@@ -84,6 +119,7 @@ export function ChannelsTab({
     onCountryFilterChange('ALL');
     onLanguageFilterChange('ALL');
     onCategoryFilterChange('ALL');
+    setQualityFilter('ALL');
   };
 
   return (
@@ -94,8 +130,13 @@ export function ChannelsTab({
             Channel Explorer
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Showing <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{filtered.length}</span> of{' '}
-            <span className="font-mono tabular-nums">{channels.length}</span> monitored channels. Select any row to inspect preserved metadata and regional results.
+            Showing{' '}
+            <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
+              {filtered.length.toLocaleString('en-US')}
+            </span>{' '}
+            of{' '}
+            <span className="font-mono tabular-nums">{channels.length.toLocaleString('en-US')}</span>{' '}
+            monitored channels. Select any row to inspect real video quality, country, and preserved metadata.
           </p>
         </div>
         {hasFilters && (
@@ -111,7 +152,7 @@ export function ChannelsTab({
       </div>
 
       {/* Filter toolbar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
         <label className="relative sm:col-span-2 lg:col-span-2 block">
           <span className="sr-only">Search channels</span>
           <Search
@@ -122,7 +163,7 @@ export function ChannelsTab({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search channel name or ID..."
+            placeholder="Search name, ID, country, or quality..."
             className="w-full h-10 pl-9 pr-3 text-sm rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600"
           />
         </label>
@@ -138,6 +179,21 @@ export function ChannelsTab({
               {opt === 'ALL' ? 'All statuses' : opt.replace('_', ' ')}
             </option>
           ))}
+        </select>
+
+        <select
+          aria-label="Filter by quality"
+          value={qualityFilter}
+          onChange={(e) => setQualityFilter(e.target.value)}
+          className="h-10 px-3 text-sm rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600"
+        >
+          <option value="ALL">All qualities</option>
+          {qualities.map((q) => (
+            <option key={q} value={q}>
+              {q}
+            </option>
+          ))}
+          <option value="UNMEASURED">Unmeasured</option>
         </select>
 
         <select
@@ -207,8 +263,9 @@ export function ChannelsTab({
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-4">Channel</th>
-                  <th className="py-3 px-3">Country / Lang</th>
+                  <th className="py-3 px-3">Country</th>
                   <th className="py-3 px-3">Category</th>
+                  <th className="py-3 px-3">Quality</th>
                   <th className="py-3 px-3">Status</th>
                   <th className="py-3 px-3 text-right">HTTP</th>
                   <th className="py-3 px-3 text-right">Latency</th>
@@ -216,7 +273,7 @@ export function ChannelsTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
-                {filtered.map((ch) => (
+                {visible.map((ch) => (
                   <tr
                     key={ch.id}
                     onClick={() => onSelectChannel(ch)}
@@ -237,10 +294,27 @@ export function ChannelsTab({
                       </div>
                     </td>
                     <td className="py-3 px-3 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                      {ch.country} · {ch.language}
+                      {ch.country}
+                      {ch.countryCode ? (
+                        <span className="ml-1 font-mono text-slate-400">({ch.countryCode})</span>
+                      ) : null}
                     </td>
                     <td className="py-3 px-3 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
                       {ch.category}
+                    </td>
+                    <td className="py-3 px-3 text-xs whitespace-nowrap" title={ch.resolution ?? undefined}>
+                      {ch.videoQuality ? (
+                        <div className="font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
+                          {ch.videoQuality}
+                          {ch.resolution ? (
+                            <span className="block text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                              {ch.resolution}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       <StatusIndicator status={ch.status} />
@@ -261,7 +335,7 @@ export function ChannelsTab({
           </div>
 
           <div className="md:hidden divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg bg-white dark:bg-slate-900 overflow-hidden">
-            {filtered.map((ch) => (
+            {visible.map((ch) => (
               <button
                 key={ch.id}
                 type="button"
@@ -280,7 +354,9 @@ export function ChannelsTab({
                       </span>
                     </div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                      {ch.country} · {ch.language} · {ch.category}
+                      {ch.country}
+                      {ch.countryCode ? ` (${ch.countryCode})` : ''} · {ch.category}
+                      {ch.videoQuality ? ` · ${ch.videoQuality}` : ''}
                     </div>
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <StatusIndicator status={ch.status} />
@@ -293,6 +369,36 @@ export function ChannelsTab({
               </button>
             ))}
           </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between gap-4 text-xs text-slate-600 dark:text-slate-400">
+              <span className="font-mono tabular-nums">
+                Page {safePage} of {totalPages} ({(safePage - 1) * PAGE_SIZE + 1}–
+                {Math.min(safePage * PAGE_SIZE, filtered.length)} of{' '}
+                {filtered.length.toLocaleString('en-US')})
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  Next
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

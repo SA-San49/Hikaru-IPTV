@@ -9,12 +9,22 @@ import {
   detectMediaSignature,
   extractChannelHeaders,
   extractHlsUris,
+  formatVideoQuality,
+  parseDashManifestQuality,
+  parseHlsManifestQuality,
   probeChannelOnce,
   runWithConcurrency,
 } from '../src/core/checker.ts';
 import { classifyChannel } from '../src/core/classifier.ts';
 import { buildValidMpegTsBuffer, startFixtureStreamServer } from '../src/core/fixture-server.ts';
-import { applyExtM3uTitle, parseM3U, serializeM3U } from '../src/core/m3u.ts';
+import {
+  applyExtM3uTitle,
+  extractCountryFromTvgId,
+  injectExtInfAttributes,
+  parseM3U,
+  resolveRegionCode,
+  serializeM3U,
+} from '../src/core/m3u.ts';
 import {
   computeContentHash,
   generateCsvReport,
@@ -202,7 +212,8 @@ test('end-to-end scan validates working, slow, unstable, region-restricted, unav
     assert.ok(allM3u.includes('Dead404.de'));
 
     assert.equal(healthJson.channels.length, fixture.playlist.channels.length);
-    assert.ok(csv.startsWith('channel_id,tvg_id,name,country,language,category,status'));
+    assert.ok(csv.startsWith('channel_id,tvg_id,name,country,country_code,language,category,status'));
+    assert.ok(csv.includes(',resolution,video_quality,'));
     assert.equal(csv.trim().split('\n').length, fixture.playlist.channels.length + 1);
 
     // README auto-update preserves footer & writes individual copyable fenced blocks for all 4 playlists
@@ -757,3 +768,171 @@ test('probeChannelOnce honors #EXTVLCOPT headers, validates AES-128 HLS keys, an
     await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
   }
 });
+
+test('country extraction preserves explicit tvg-country, resolves tvg-id suffixes, and ignores bogus codes', () => {
+  assert.deepEqual(extractCountryFromTvgId('00sReplay.us@SD'), { code: 'US', name: 'United States' });
+  assert.deepEqual(extractCountryFromTvgId('BBCNews.uk@HD'), { code: 'GB', name: 'United Kingdom' });
+  assert.deepEqual(extractCountryFromTvgId('ATNNews.bd'), { code: 'BD', name: 'Bangladesh' });
+  assert.equal(extractCountryFromTvgId('NoCountryHere'), null);
+  assert.equal(resolveRegionCode('zz'), null);
+
+  const parsed = parseM3U(
+    [
+      '#EXTM3U',
+      '#EXTINF:-1 tvg-id="Explicit.us@HD" tvg-country="DE" group-title="News",Explicit DE',
+      'https://stream.example.invalid/de.m3u8',
+      '#EXTINF:-1 tvg-id="Inferred.ua@HD" group-title="News",Inferred UA',
+      'https://stream.example.invalid/ua.m3u8',
+      '',
+    ].join('\n')
+  );
+
+  // Explicit tvg-country must be preserved verbatim (never overwritten by tvg-id).
+  assert.equal(parsed.channels[0].country, 'DE');
+  assert.equal(parsed.channels[0].countryCode, 'DE');
+  assert.equal(parsed.channels[1].country, 'Ukraine');
+  assert.equal(parsed.channels[1].countryCode, 'UA');
+  // Default serializeM3U stays byte-for-byte lossless without injecting extra attributes.
+  assert.equal(parsed.channels[1].rawExtInf.includes('tvg-country='), false);
+});
+
+test('injectExtInfAttributes keeps attribute order, title commas, and respects onlyIfMissingKeys', () => {
+  const original =
+    '#EXTINF:-1 tvg-id="Demo.us@HD" tvg-country="DE" group-title="News, Live" x-custom="keep",Channel Name (HD, Stereo)';
+  const updated = injectExtInfAttributes(
+    original,
+    {
+      'tvg-country': 'US',
+      'tvg-resolution': '1920x1080',
+      'tvg-quality': '1080p',
+    },
+    { onlyIfMissingKeys: new Set(['tvg-country']) }
+  );
+
+  assert.ok(updated.includes('tvg-country="DE"'));
+  assert.equal(updated.includes('tvg-country="US"'), false);
+  assert.ok(updated.includes('x-custom="keep"'));
+  assert.ok(updated.includes('tvg-resolution="1920x1080"'));
+  assert.ok(updated.includes('tvg-quality="1080p"'));
+  assert.ok(updated.endsWith(',Channel Name (HD, Stereo)'));
+
+  const missingCountry = '#EXTINF:-1 tvg-id="Demo.bd@SD" x-tag="ok",Bangla TV';
+  const enriched = injectExtInfAttributes(
+    missingCountry,
+    { 'tvg-country': 'BD', 'tvg-resolution': '1280x720', 'tvg-quality': '720p' },
+    { onlyIfMissingKeys: new Set(['tvg-country']) }
+  );
+  assert.ok(enriched.includes('tvg-country="BD"'));
+  assert.ok(enriched.includes('tvg-resolution="1280x720"'));
+  assert.ok(enriched.includes('tvg-quality="720p"'));
+  assert.ok(enriched.endsWith(',Bangla TV'));
+});
+
+test('formatVideoQuality, parseHlsManifestQuality, and parseDashManifestQuality detect real stream resolution', () => {
+  assert.equal(formatVideoQuality('3840x2160', 'hevc', 'aac'), '4K');
+  assert.equal(formatVideoQuality('2560x1440', 'h264', 'aac'), '1440p');
+  assert.equal(formatVideoQuality('1920x1080', 'h264', 'aac'), '1080p');
+  assert.equal(formatVideoQuality('1280x720', 'h264', 'aac'), '720p');
+  assert.equal(formatVideoQuality('854x480', 'h264', 'aac'), '480p');
+  assert.equal(formatVideoQuality(null, null, 'aac'), 'Audio');
+  assert.equal(formatVideoQuality(null, null, null), null);
+
+  const hlsMaster = [
+    '#EXTM3U',
+    '#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360,CODECS="avc1.4d401e,mp4a.40.2"',
+    '360p.m3u8',
+    '#EXT-X-STREAM-INF:BANDWIDTH=4500000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2"',
+    '1080p.m3u8',
+    '#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720,CODECS="avc1.4d401f,mp4a.40.2"',
+    '720p.m3u8',
+  ].join('\n');
+  assert.deepEqual(parseHlsManifestQuality(hlsMaster), {
+    resolution: '1920x1080',
+    videoQuality: '1080p',
+    codecVideo: 'h264',
+    codecAudio: 'aac',
+  });
+
+  const dashMpd = [
+    '<?xml version="1.0"?>',
+    '<MPD xmlns="urn:mpeg:dash:schema:mpd:2011">',
+    '<Period><AdaptationSet mimeType="video/mp4">',
+    '<Representation id="v1" width="1280" height="720" codecs="avc1.4d401f"/>',
+    '<Representation id="v2" width="3840" height="2160" codecs="hev1.1.6.L150"/>',
+    '</AdaptationSet><AdaptationSet mimeType="audio/mp4">',
+    '<Representation id="a1" codecs="mp4a.40.2"/>',
+    '</AdaptationSet></Period></MPD>',
+  ].join('');
+  assert.deepEqual(parseDashManifestQuality(dashMpd), {
+    resolution: '3840x2160',
+    videoQuality: '4K',
+    codecVideo: 'hevc',
+    codecAudio: 'aac',
+  });
+});
+
+test('probeChannelOnce extracts real resolution, videoQuality, and codecs from HLS master playlists', async () => {
+  const ts = buildValidMpegTsBuffer(6);
+  const server = http.createServer((req, res) => {
+    const p = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    if (p === '/q/master.m3u8') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+      res.end(
+        [
+          '#EXTM3U',
+          '#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=854x480,CODECS="avc1.4d401f,mp4a.40.2"',
+          '480p.m3u8',
+          '#EXT-X-STREAM-INF:BANDWIDTH=4200000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2"',
+          '1080p.m3u8',
+        ].join('\n')
+      );
+    } else if (p === '/q/480p.m3u8' || p === '/q/1080p.m3u8') {
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl' });
+      res.end('#EXTM3U\n#EXTINF:4,\nseg.ts\n');
+    } else if (p === '/q/seg.ts') {
+      res.writeHead(200, { 'Content-Type': 'video/mp2t' });
+      res.end(ts);
+    } else {
+      res.writeHead(404);
+      res.end('missing');
+    }
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  try {
+    const ch = parseM3U(
+      `#EXTM3U\n#EXTINF:-1 tvg-id="QualityTest.jp@HD",Quality Test\n${baseUrl}/q/master.m3u8\n`
+    ).channels[0];
+    const result = await probeChannelOnce(ch, 1, {
+      sourceKind: 'fixture',
+      sourceLabel: 'quality-test',
+      primaryRegion: 'us',
+      concurrency: 1,
+      connectTimeoutMs: 1000,
+      streamTimeoutMs: 1500,
+      retries: 0,
+      backoffBaseMs: 20,
+      rateLimitMs: 0,
+      slowThresholdMs: 2000,
+      maxBytesPerProbe: 64 * 1024,
+      useFfprobe: false,
+      ffprobeMode: 'off',
+      maxChannels: 0,
+      includeSlowInHealthyPlaylist: true,
+      includeRegionRestrictedInHealthyPlaylist: false,
+      allowLocalNetwork: true,
+      regionalEndpoints: {},
+    });
+
+    assert.equal(result.accessible, true);
+    assert.equal(result.probe.resolution, '1920x1080');
+    assert.equal(result.probe.videoQuality, '1080p');
+    assert.equal(result.probe.codecVideo, 'h264');
+    assert.equal(result.probe.codecAudio, 'aac');
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+  }
+});
+

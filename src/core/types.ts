@@ -63,6 +63,7 @@ export interface ChannelRecord {
   tvgName: string;
   tvgLogo: string;
   country: string;
+  countryCode?: string;
   language: string;
   category: string;
 }
@@ -83,6 +84,7 @@ export interface MediaProbeInfo {
   codecVideo: string | null;
   codecAudio: string | null;
   resolution: string | null;
+  videoQuality?: string | null;
   segmentChecked: boolean;
 }
 
@@ -132,6 +134,7 @@ export interface ChannelHealthResult {
   tvgName: string;
   logo: string;
   country: string;
+  countryCode?: string;
   language: string;
   category: string;
   publicUrl: string;
@@ -146,6 +149,7 @@ export interface ChannelHealthResult {
   codecVideo: string | null;
   codecAudio: string | null;
   resolution: string | null;
+  videoQuality?: string | null;
   attemptsCount: number;
   successfulAttempts: number;
   attempts: ProbeAttemptResult[];

@@ -43,7 +43,8 @@ export function ChannelDrawer({ channel, onClose }: ChannelDrawerProps) {
                 {channel.name}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {channel.country} · {channel.language} · {channel.category}
+                {channel.country}
+                {channel.countryCode ? ` (${channel.countryCode})` : ''} · {channel.language} · {channel.category}
               </p>
               <div className="mt-2">
                 <StatusIndicator status={channel.status} />
@@ -99,14 +100,14 @@ export function ChannelDrawer({ channel, onClose }: ChannelDrawerProps) {
           </div>
         </section>
 
-        {(channel.codecVideo || channel.codecAudio || channel.resolution) && (
+        {(channel.codecVideo || channel.codecAudio || channel.resolution || channel.videoQuality) && (
           <section className="space-y-1">
             <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Stream Probe Media Details
             </h3>
             <p className="text-xs font-mono text-slate-700 dark:text-slate-300">
-              Video: {channel.codecVideo ?? '—'} · Audio: {channel.codecAudio ?? '—'} · Resolution:{' '}
-              {channel.resolution ?? '—'}
+              Quality: {channel.videoQuality ?? '—'} · Resolution: {channel.resolution ?? '—'} · Video:{' '}
+              {channel.codecVideo ?? '—'} · Audio: {channel.codecAudio ?? '—'}
             </p>
           </section>
         )}

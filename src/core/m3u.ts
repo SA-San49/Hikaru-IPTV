@@ -98,6 +98,84 @@ function getAttr(attrMap: Record<string, string>, keys: string[]): string {
   return '';
 }
 
+const regionDisplayNames =
+  typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function'
+    ? new Intl.DisplayNames(['en'], { type: 'region' })
+    : null;
+
+/**
+ * Resolves an ISO-3166 alpha-2 code (e.g. "us", "bd", "uk") into { code, name }.
+ */
+export function resolveRegionCode(rawCode: string): { code: string; name: string } | null {
+  const cleaned = rawCode.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(cleaned)) return null;
+  // Normalize common non-standard alias "UK" -> "GB" for ISO-3166 DisplayNames.
+  const isoCode = cleaned === 'UK' ? 'GB' : cleaned;
+  try {
+    const display = regionDisplayNames?.of(isoCode);
+    if (display && display.toUpperCase() !== isoCode && !/\bunknown\b/i.test(display)) {
+      return { code: isoCode, name: display };
+    }
+  } catch {
+    // Ignore unrecognized region codes.
+  }
+  return null;
+}
+
+/**
+ * Extracts country code and English name from iptv-org-style tvg-id values
+ * (e.g. "00sReplay.us@SD" -> { code: "US", name: "United States" }).
+ */
+export function extractCountryFromTvgId(tvgId: string): { code: string; name: string } | null {
+  const trimmed = tvgId.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/\.([A-Za-z]{2})(?:@|$)/);
+  if (!match?.[1]) return null;
+  return resolveRegionCode(match[1]);
+}
+
+/**
+ * Inserts or updates specific key="value" attributes inside an #EXTINF line
+ * before the display-name comma while keeping every existing attribute, quote,
+ * order, and channel name completely intact.
+ */
+export function injectExtInfAttributes(
+  rawExtInf: string,
+  additions: Record<string, string | null | undefined>,
+  options?: { onlyIfMissingKeys?: Set<string> }
+): string {
+  const entries = Object.entries(additions).filter(
+    (pair): pair is [string, string] => typeof pair[1] === 'string' && pair[1].trim() !== ''
+  );
+  if (entries.length === 0) return rawExtInf;
+
+  const prefix = rawExtInf.startsWith('#EXTINF:') ? '#EXTINF:' : '';
+  const body = prefix ? rawExtInf.slice(prefix.length) : rawExtInf;
+  const commaIdx = findExtInfTitleComma(body);
+  let metaPart = commaIdx >= 0 ? body.slice(0, commaIdx) : body;
+  const titlePart = commaIdx >= 0 ? body.slice(commaIdx) : '';
+
+  for (const [key, rawVal] of entries) {
+    const safeVal = rawVal.replace(/[\r\n"]/g, ' ').trim();
+    if (!safeVal) continue;
+    const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existingRegex = new RegExp(
+      `(\\s+)${escapedKey}\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s,"']+)`,
+      'i'
+    );
+    if (existingRegex.test(metaPart)) {
+      if (options?.onlyIfMissingKeys?.has(key.toLowerCase())) {
+        continue;
+      }
+      metaPart = metaPart.replace(existingRegex, `$1${key}="${safeVal}"`);
+    } else {
+      metaPart = `${metaPart} ${key}="${safeVal}"`;
+    }
+  }
+
+  return `${prefix}${metaPart}${titlePart}`;
+}
+
 /**
  * Losslessly parses an M3U/M3U8 playlist string into structured records.
  * Preserves #EXTM3U header attributes, all #EXTINF attributes (including custom ones),
@@ -202,7 +280,11 @@ export function parseM3U(content: string): ParsedPlaylist {
       const tvgId = getAttr(attrMap, ['tvg-id']);
       const tvgName = getAttr(attrMap, ['tvg-name']);
       const tvgLogo = getAttr(attrMap, ['tvg-logo']);
-      const country = getAttr(attrMap, ['tvg-country', 'country']);
+      const rawCountry = getAttr(attrMap, ['tvg-country', 'country']);
+      const resolvedExplicit = rawCountry ? resolveRegionCode(rawCountry) : null;
+      const resolvedFromTvgId = !rawCountry ? extractCountryFromTvgId(tvgId) : null;
+      const country = rawCountry || resolvedFromTvgId?.name || 'Unknown';
+      const countryCode = resolvedExplicit?.code || resolvedFromTvgId?.code || '';
       const language = getAttr(attrMap, ['tvg-language', 'language']);
       const category = getAttr(attrMap, ['group-title']) || pendingGroupFallback || 'Uncategorized';
       const sourceIndex = channels.length;
@@ -223,7 +305,8 @@ export function parseM3U(content: string): ParsedPlaylist {
         tvgId,
         tvgName,
         tvgLogo,
-        country: country || 'Unknown',
+        country,
+        countryCode,
         language: language || 'Unknown',
         category,
       });
@@ -258,6 +341,10 @@ export interface SerializeOptions {
   filterIds?: Set<string>;
   /** Sets player-visible playlist name via both #EXTM3U name="..." and #PLAYLIST:... */
   playlistTitle?: string;
+  /** Optional per-channel #EXTINF attributes to inject/update (e.g. tvg-resolution, tvg-quality, tvg-country) */
+  extraExtInfAttrs?: Map<string, Record<string, string | null | undefined>>;
+  /** Attribute keys (lowercased) that should only be added when missing in the source #EXTINF */
+  onlyIfMissingAttrKeys?: Set<string>;
 }
 
 /**
@@ -311,7 +398,14 @@ export function serializeM3U(playlist: ParsedPlaylist, options: SerializeOptions
       continue;
     }
 
-    output.push(channel.rawExtInf);
+    const extraAttrs = options.extraExtInfAttrs?.get(channel.id);
+    output.push(
+      extraAttrs
+        ? injectExtInfAttributes(channel.rawExtInf, extraAttrs, {
+            onlyIfMissingKeys: options.onlyIfMissingAttrKeys,
+          })
+        : channel.rawExtInf
+    );
     for (const directive of channel.extraDirectives) {
       output.push(directive);
     }

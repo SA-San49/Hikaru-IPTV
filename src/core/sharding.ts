@@ -200,9 +200,22 @@ export function mergeShardReports(input: MergeShardsInput): {
     const existing = mergedById.get(src.id);
     if (existing) {
       if (!updatedIds.has(src.id)) preservedFromPrevious++;
+      const resolvedCountry =
+        existing.country && existing.country !== 'Unknown' ? existing.country : src.country;
+      const resolvedCountryCode = existing.countryCode || src.countryCode || '';
       orderedChannels.push({
         ...existing,
         sourceIndex: src.sourceIndex,
+        country: resolvedCountry,
+        countryCode: resolvedCountryCode,
+        metadata: {
+          duration: existing.metadata?.duration ?? src.duration,
+          attributes: { ...src.attrMap, ...(existing.metadata?.attributes ?? {}) },
+          extraDirectives:
+            existing.metadata?.extraDirectives?.length > 0
+              ? existing.metadata.extraDirectives
+              : src.extraDirectives,
+        },
       });
     } else {
       pendingUnchecked++;
@@ -214,6 +227,7 @@ export function mergeShardReports(input: MergeShardsInput): {
         tvgName: src.tvgName,
         logo: src.tvgLogo,
         country: src.country,
+        countryCode: src.countryCode,
         language: src.language,
         category: src.category,
         publicUrl: src.publicUrl,
@@ -228,6 +242,7 @@ export function mergeShardReports(input: MergeShardsInput): {
         codecVideo: null,
         codecAudio: null,
         resolution: null,
+        videoQuality: null,
         attemptsCount: 0,
         successfulAttempts: 0,
         attempts: [],

@@ -239,6 +239,150 @@ export function detectMediaSignature(
 }
 
 /**
+ * Converts a measured WIDTHxHEIGHT string (or audio-only codecs) into a crisp
+ * standardized quality tier label (4K, 1440p, 1080p, 720p, 576p, 480p, 360p, 240p, Audio).
+ */
+export function formatVideoQuality(
+  resolution: string | null | undefined,
+  codecVideo?: string | null,
+  codecAudio?: string | null
+): string | null {
+  if (resolution) {
+    const match = resolution.trim().match(/^(\d{2,5})x(\d{2,5})$/i);
+    if (match) {
+      const width = Number.parseInt(match[1], 10);
+      const height = Number.parseInt(match[2], 10);
+      if (height >= 2000 || width >= 3800) return '4K';
+      if (height >= 1400 || width >= 2500) return '1440p';
+      if (height >= 1000 || width >= 1900) return '1080p';
+      if (height >= 680 || width >= 1200) return '720p';
+      if (height >= 540) return '576p';
+      if (height >= 440) return '480p';
+      if (height >= 320) return '360p';
+      if (height >= 200) return '240p';
+      if (height > 0) return `${height}p`;
+    }
+  }
+  if (!codecVideo && codecAudio) return 'Audio';
+  return null;
+}
+
+function parseCodecsHint(rawCodecs: string | null | undefined): {
+  codecVideo: string | null;
+  codecAudio: string | null;
+} {
+  if (!rawCodecs) return { codecVideo: null, codecAudio: null };
+  let codecVideo: string | null = null;
+  let codecAudio: string | null = null;
+  for (const part of rawCodecs.split(',')) {
+    const c = part.trim().toLowerCase();
+    if (!codecVideo) {
+      if (c.startsWith('avc1') || c.startsWith('h264')) codecVideo = 'h264';
+      else if (c.startsWith('hev1') || c.startsWith('hvc1')) codecVideo = 'hevc';
+      else if (c.startsWith('av01')) codecVideo = 'av1';
+      else if (c.startsWith('vp9') || c.startsWith('vp09')) codecVideo = 'vp9';
+      else if (c.startsWith('vp8')) codecVideo = 'vp8';
+      else if (c.startsWith('mp2v') || c.startsWith('mpg')) codecVideo = 'mpeg2video';
+    }
+    if (!codecAudio) {
+      if (c.startsWith('mp4a.40.2') || c.startsWith('mp4a.40.5') || c === 'aac') codecAudio = 'aac';
+      else if (c.startsWith('ec-3')) codecAudio = 'eac3';
+      else if (c.startsWith('ac-3')) codecAudio = 'ac3';
+      else if (c.startsWith('opus')) codecAudio = 'opus';
+      else if (c.startsWith('mp3') || c.startsWith('mp4a.69') || c.startsWith('mp4a.6b')) codecAudio = 'mp3';
+    }
+  }
+  return { codecVideo, codecAudio };
+}
+
+/**
+ * Extracts the highest real RESOLUTION=WxH and codec hints declared across all
+ * #EXT-X-STREAM-INF entries in an HLS master playlist.
+ */
+export function parseHlsManifestQuality(manifestText: string): {
+  resolution: string | null;
+  videoQuality: string | null;
+  codecVideo: string | null;
+  codecAudio: string | null;
+} {
+  let bestArea = 0;
+  let bestRes: string | null = null;
+  let bestCodecsRaw: string | null = null;
+
+  const streamInfLines = manifestText.match(/#EXT-X-STREAM-INF:[^\r\n]+/gi) ?? [];
+  for (const line of streamInfLines) {
+    const resMatch = line.match(/RESOLUTION\s*=\s*(\d{2,5})x(\d{2,5})/i);
+    const codecsMatch = line.match(/CODECS\s*=\s*"([^"]+)"/i);
+    if (resMatch) {
+      const w = Number.parseInt(resMatch[1], 10);
+      const h = Number.parseInt(resMatch[2], 10);
+      const area = w * h;
+      if (w > 0 && h > 0 && area >= bestArea) {
+        bestArea = area;
+        bestRes = `${w}x${h}`;
+        if (codecsMatch?.[1]) bestCodecsRaw = codecsMatch[1];
+      }
+    } else if (!bestCodecsRaw && codecsMatch?.[1]) {
+      bestCodecsRaw = codecsMatch[1];
+    }
+  }
+
+  const codecs = parseCodecsHint(bestCodecsRaw);
+  return {
+    resolution: bestRes,
+    videoQuality: formatVideoQuality(bestRes, codecs.codecVideo, codecs.codecAudio),
+    codecVideo: codecs.codecVideo,
+    codecAudio: codecs.codecAudio,
+  };
+}
+
+/**
+ * Extracts the highest real width/height and codec hints declared across
+ * <Representation> elements in an MPEG-DASH MPD manifest.
+ */
+export function parseDashManifestQuality(manifestText: string): {
+  resolution: string | null;
+  videoQuality: string | null;
+  codecVideo: string | null;
+  codecAudio: string | null;
+} {
+  let bestArea = 0;
+  let bestRes: string | null = null;
+  let bestCodecVideo: string | null = null;
+  let fallbackCodecVideo: string | null = null;
+  let codecAudio: string | null = null;
+
+  const repTags = manifestText.match(/<Representation\b[^>]*>/gi) ?? [];
+  for (const tag of repTags) {
+    const wMatch = tag.match(/\bwidth="(\d{2,5})"/i);
+    const hMatch = tag.match(/\bheight="(\d{2,5})"/i);
+    const cMatch = tag.match(/\bcodecs="([^"]+)"/i);
+    const parsedCodecs = parseCodecsHint(cMatch?.[1]);
+    if (!fallbackCodecVideo && parsedCodecs.codecVideo) fallbackCodecVideo = parsedCodecs.codecVideo;
+    if (!codecAudio && parsedCodecs.codecAudio) codecAudio = parsedCodecs.codecAudio;
+    if (wMatch && hMatch) {
+      const w = Number.parseInt(wMatch[1], 10);
+      const h = Number.parseInt(hMatch[1], 10);
+      const area = w * h;
+      if (w > 0 && h > 0 && area >= bestArea) {
+        bestArea = area;
+        bestRes = `${w}x${h}`;
+        if (parsedCodecs.codecVideo) bestCodecVideo = parsedCodecs.codecVideo;
+      }
+    }
+  }
+
+  const codecVideo = bestCodecVideo ?? fallbackCodecVideo;
+
+  return {
+    resolution: bestRes,
+    videoQuality: formatVideoQuality(bestRes, codecVideo, codecAudio),
+    codecVideo,
+    codecAudio,
+  };
+}
+
+/**
  * Returns true if the HLS manifest is a master/multivariant playlist referencing variant streams.
  */
 export function isHlsMasterPlaylist(manifestText: string): boolean {
@@ -584,6 +728,7 @@ export async function probeChannelOnce(
     codecVideo: null,
     codecAudio: null,
     resolution: null,
+    videoQuality: null,
     segmentChecked: false,
   };
 
@@ -707,8 +852,18 @@ export async function probeChannelOnce(
         codecVideo: null,
         codecAudio: null,
         resolution: null,
+        videoQuality: null,
         segmentChecked: false,
       };
+
+      // Extract real resolution/codecs directly from MPEG-DASH manifest when present (zero extra requests).
+      if (detection.kind === 'dash') {
+        const dashMeta = parseDashManifestQuality(new TextDecoder('utf-8', { fatal: false }).decode(sample));
+        if (dashMeta.resolution) probe.resolution = dashMeta.resolution;
+        if (dashMeta.videoQuality) probe.videoQuality = dashMeta.videoQuality;
+        if (dashMeta.codecVideo) probe.codecVideo = dashMeta.codecVideo;
+        if (dashMeta.codecAudio) probe.codecAudio = dashMeta.codecAudio;
+      }
 
       // If it's an HLS playlist, validate recursively (up to 3 levels: master -> variant -> nested -> live-edge segment).
       if (detection.kind === 'hls') {
@@ -722,6 +877,15 @@ export async function probeChannelOnce(
 
         for (let depth = 0; depth < 3; depth++) {
           const isMaster = isHlsMasterPlaylist(manifestText);
+          if (isMaster) {
+            const hlsMeta = parseHlsManifestQuality(manifestText);
+            if (hlsMeta.resolution && !probe.resolution) {
+              probe.resolution = hlsMeta.resolution;
+              probe.videoQuality = hlsMeta.videoQuality;
+            }
+            if (hlsMeta.codecVideo && !probe.codecVideo) probe.codecVideo = hlsMeta.codecVideo;
+            if (hlsMeta.codecAudio && !probe.codecAudio) probe.codecAudio = hlsMeta.codecAudio;
+          }
           const candidateUris = extractHlsUris(manifestText, manifestUrl, manifestTruncated);
           if (candidateUris.length === 0) {
             segErrorCode = 'EMPTY_HLS';
@@ -898,6 +1062,7 @@ export async function probeChannelOnce(
           probe.codecVideo = ff.codecVideo;
           probe.codecAudio = ff.codecAudio;
           probe.resolution = ff.resolution;
+          probe.videoQuality = formatVideoQuality(ff.resolution, ff.codecVideo, ff.codecAudio);
         }
       }
 
@@ -919,27 +1084,35 @@ export async function probeChannelOnce(
         };
       }
 
-      // Optional deeper validation using ffprobe when enabled and installed.
+      // Measure real resolution/codecs via ffprobe whenever missing from manifest (single-bitrate HLS,
+      // direct MPEG-TS, FLV/MP4) or when ffprobeMode === 'always'.
       const shouldRunFfprobe =
         probe.method !== 'ffprobe' &&
         config.useFfprobe &&
         ffprobeMode !== 'off' &&
         (ffprobeMode === 'always' ||
-          (ffprobeMode === 'fallback' && !probe.segmentChecked && probe.method === 'container'));
+          (ffprobeMode === 'fallback' && !probe.resolution));
 
       if (shouldRunFfprobe && (await isFfprobeAvailable())) {
         const ff = await probeWithFfprobe(
           currentUrl,
-          Math.min(config.streamTimeoutMs, 4000),
+          Math.min(config.streamTimeoutMs, 3500),
           connectController.signal,
           playbackHeaders
         );
         if (ff.ok) {
-          probe.method = 'ffprobe';
-          probe.codecVideo = ff.codecVideo;
-          probe.codecAudio = ff.codecAudio;
-          probe.resolution = ff.resolution;
+          probe.codecVideo = ff.codecVideo ?? probe.codecVideo;
+          probe.codecAudio = ff.codecAudio ?? probe.codecAudio;
+          if (ff.resolution) {
+            probe.resolution = ff.resolution;
+            probe.method = 'ffprobe';
+          }
+          probe.videoQuality = formatVideoQuality(probe.resolution, probe.codecVideo, probe.codecAudio);
         }
+      }
+
+      if (!probe.videoQuality) {
+        probe.videoQuality = formatVideoQuality(probe.resolution, probe.codecVideo, probe.codecAudio);
       }
 
       return {

@@ -26,6 +26,7 @@ export function generateCsvReport(channels: ChannelHealthResult[]): string {
     'tvg_id',
     'name',
     'country',
+    'country_code',
     'language',
     'category',
     'status',
@@ -38,6 +39,7 @@ export function generateCsvReport(channels: ChannelHealthResult[]): string {
     'codec_video',
     'codec_audio',
     'resolution',
+    'video_quality',
     'attempts',
     'regional_bd',
     'regional_in',
@@ -60,6 +62,7 @@ export function generateCsvReport(channels: ChannelHealthResult[]): string {
       ch.tvgId,
       ch.name,
       ch.country,
+      ch.countryCode ?? '',
       ch.language,
       ch.category,
       ch.status,
@@ -72,6 +75,7 @@ export function generateCsvReport(channels: ChannelHealthResult[]): string {
       ch.codecVideo ?? '',
       ch.codecAudio ?? '',
       ch.resolution ?? '',
+      ch.videoQuality ?? '',
       `${ch.successfulAttempts}/${ch.attemptsCount}`,
       reg('bd'),
       reg('in'),
@@ -162,6 +166,8 @@ export function buildGeneratedArtifacts(
   const workingIds = new Set<string>();
   const inconsistentIds = new Set<string>();
   const unavailableIds = new Set<string>();
+  const extraExtInfAttrs = new Map<string, Record<string, string | null | undefined>>();
+  const onlyIfMissingAttrKeys = new Set<string>(['tvg-country']);
 
   for (const ch of report.channels) {
     // Working playlist always combines WORKING + SLOW (plus REGION_RESTRICTED only when explicitly opted in).
@@ -177,30 +183,53 @@ export function buildGeneratedArtifacts(
     } else if (ch.status === 'UNAVAILABLE') {
       unavailableIds.add(ch.id);
     }
+
+    const additions: Record<string, string | null | undefined> = {};
+    if (ch.countryCode) {
+      additions['tvg-country'] = ch.countryCode;
+    }
+    if (ch.resolution) {
+      additions['tvg-resolution'] = ch.resolution;
+    }
+    if (ch.videoQuality) {
+      additions['tvg-quality'] = ch.videoQuality;
+    }
+    if (Object.keys(additions).length > 0) {
+      extraExtInfAttrs.set(ch.id, additions);
+    }
   }
 
-  // Always redact/omit tokenized URLs from public playlists and embed player-visible names.
+  // Always redact/omit tokenized URLs from public playlists, embed player-visible names,
+  // and preserve all original metadata while enriching tvg-country (if absent) + real quality.
   const playlistM3u = serializeM3U(playlist, {
     filterIds: workingIds,
     omitSensitiveUrls: true,
     playlistTitle: PLAYLIST_FILES.working.title,
+    extraExtInfAttrs,
+    onlyIfMissingAttrKeys,
   });
 
   const fullPlaylistM3u = serializeM3U(playlist, {
     redactSensitiveUrls: true,
     playlistTitle: PLAYLIST_FILES.all.title,
+    extraExtInfAttrs,
+    onlyIfMissingAttrKeys,
   });
 
   const inconsistentPlaylistM3u = serializeM3U(playlist, {
     filterIds: inconsistentIds,
     omitSensitiveUrls: true,
     playlistTitle: PLAYLIST_FILES.inconsistent.title,
+    extraExtInfAttrs,
+    onlyIfMissingAttrKeys,
   });
 
   const unavailablePlaylistM3u = serializeM3U(playlist, {
     filterIds: unavailableIds,
     omitSensitiveUrls: true,
     playlistTitle: PLAYLIST_FILES.unavailable.title,
+    extraExtInfAttrs,
+    onlyIfMissingAttrKeys,
   });
 
   let workingPublicCount = 0;
@@ -313,6 +342,8 @@ export function renderReadmeStatusSection(report: HealthReport, repoSlug?: strin
   const inconsistentCount = s.inconsistentPlaylistCount ?? s.inconclusive + s.unstable;
   const unavailableCount = s.unavailablePlaylistCount ?? s.unavailable;
   const allCount = s.allPlaylistCount ?? s.total;
+  const withQualityCount = report.channels.filter((ch) => Boolean(ch.resolution || ch.videoQuality)).length;
+  const withCountryCount = report.channels.filter((ch) => Boolean(ch.country && ch.country !== 'Unknown')).length;
 
   return [
     README_START,
@@ -367,6 +398,8 @@ export function renderReadmeStatusSection(report: HealthReport, repoSlug?: strin
     `| INCONCLUSIVE | ${s.inconclusive.toLocaleString('en-US')} | ${pct(s.inconclusive)} | \`Hikaru-IPTV(Inconsistent)\` |`,
     `| REGION_RESTRICTED | ${s.regionRestricted.toLocaleString('en-US')} | ${pct(s.regionRestricted)} | \`Hikaru-IPTV(All)\` |`,
     `| UNAVAILABLE | ${s.unavailable.toLocaleString('en-US')} | ${pct(s.unavailable)} | \`Hikaru-IPTV(Unavailable)\` |`,
+    `| Verified Quality / Resolution | ${withQualityCount.toLocaleString('en-US')} | ${pct(withQualityCount)} | \`tvg-resolution\`, \`tvg-quality\` |`,
+    `| Country Metadata | ${withCountryCount.toLocaleString('en-US')} | ${pct(withCountryCount)} | \`tvg-country\` (preserved) |`,
     `| Redacted Token URLs | ${s.redactedUrlCount.toLocaleString('en-US')} | ${pct(s.redactedUrlCount)} | Redacted / omitted from public lists |`,
     `| Avg / Median Latency | ${s.avgResponseTimeMs !== null ? `${s.avgResponseTimeMs} ms` : '—'} / ${s.medianResponseTimeMs !== null ? `${s.medianResponseTimeMs} ms` : '—'} | — | — |`,
     '',
