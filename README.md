@@ -16,25 +16,25 @@
 
 Click the copy icon on the right side of any box to copy the playlist link instantly. Each playlist embeds its display name (`#EXTM3U name="..."` and `#PLAYLIST:...`) so it appears cleanly in TiviMate, Televizo, OTT Navigator, VLC, Kodi, and Android IPTV players.
 
-### Hikaru-IPTV(Working) — `6,915` channels
+### Hikaru-IPTV(Working) — `6,910` channels
 Verified playable streams (**WORKING + SLOW**). Tokenized URLs are omitted for safety.
 ```text
 https://raw.githubusercontent.com/SA-San49/Hikaru-IPTV/main/generated/Hikaru-IPTV(Working).m3u
 ```
 
-### Hikaru-IPTV(All) — `11,212` channels
+### Hikaru-IPTV(All) — `11,204` channels
 Complete source playlist in original order with all metadata preserved. Sensitive query tokens are redacted.
 ```text
 https://raw.githubusercontent.com/SA-San49/Hikaru-IPTV/main/generated/Hikaru-IPTV(All).m3u
 ```
 
-### Hikaru-IPTV(Inconsistent) — `2,053` channels
+### Hikaru-IPTV(Inconsistent) — `2,119` channels
 Streams needing retry or regional verification (**INCONCLUSIVE + UNSTABLE** — e.g. timeouts, HTTP 403/geo-blocks, or flaky responses).
 ```text
 https://raw.githubusercontent.com/SA-San49/Hikaru-IPTV/main/generated/Hikaru-IPTV(Inconsistent).m3u
 ```
 
-### Hikaru-IPTV(Unavailable) — `2,176` channels
+### Hikaru-IPTV(Unavailable) — `2,106` channels
 Streams that failed media validation (**UNAVAILABLE** — HTTP 404/410, dead segments, or HTML error pages).
 ```text
 https://raw.githubusercontent.com/SA-San49/Hikaru-IPTV/main/generated/Hikaru-IPTV(Unavailable).m3u
@@ -46,26 +46,26 @@ https://raw.githubusercontent.com/SA-San49/Hikaru-IPTV/main/generated/Hikaru-IPT
 
 | Metric | Value |
 | :--- | :--- |
-| **Last Updated** | `2026-12-31T04:33:20.902Z` |
+| **Last Updated** | `2026-12-31T13:47:08.629Z` |
 | **Source** | iptv-org.github.io (`remote`) |
-| **Content Hash** | `709cc17e86bb34b7` |
-| **Scan Duration** | 1309.47s |
+| **Content Hash** | `fe75b7c5c53d70c4` |
+| **Scan Duration** | 1211.41s |
 | **Deep Probe (ffprobe)** | Enabled (fallback + codec verify) |
 | **Regional Verification** | Primary runner (403/timeouts classified as Inconclusive) |
 
 | Classification | Channels | Share | Included In |
 | :--- | ---: | ---: | :--- |
-| **Total Channels** | 11,212 | 100.0% | `Hikaru-IPTV(All)` |
-| WORKING | 4,592 | 41.0% | `Hikaru-IPTV(Working)` |
-| SLOW | 2,360 | 21.0% | `Hikaru-IPTV(Working)` |
-| UNSTABLE | 566 | 5.0% | `Hikaru-IPTV(Inconsistent)` |
-| INCONCLUSIVE | 1,511 | 13.5% | `Hikaru-IPTV(Inconsistent)` |
+| **Total Channels** | 11,204 | 100.0% | `Hikaru-IPTV(All)` |
+| WORKING | 4,990 | 44.5% | `Hikaru-IPTV(Working)` |
+| SLOW | 1,957 | 17.5% | `Hikaru-IPTV(Working)` |
+| UNSTABLE | 629 | 5.6% | `Hikaru-IPTV(Inconsistent)` |
+| INCONCLUSIVE | 1,514 | 13.5% | `Hikaru-IPTV(Inconsistent)` |
 | REGION_RESTRICTED | 0 | 0.0% | `Hikaru-IPTV(All)` |
-| UNAVAILABLE | 2,183 | 19.5% | `Hikaru-IPTV(Unavailable)` |
-| Verified Quality / Resolution | 6,923 | 61.7% | `tvg-resolution`, `tvg-quality` |
-| Country Metadata | 11,212 | 100.0% | `tvg-country` (preserved) |
-| Redacted Token URLs | 68 | 0.6% | Redacted / omitted from public lists |
-| Avg / Median Latency | 3044 ms / 2500 ms | — | — |
+| UNAVAILABLE | 2,114 | 18.9% | `Hikaru-IPTV(Unavailable)` |
+| Verified Quality / Resolution | 7,019 | 62.6% | `tvg-resolution`, `tvg-quality` |
+| Country Metadata | 11,204 | 100.0% | `tvg-country` (preserved) |
+| Redacted Token URLs | 69 | 0.6% | Redacted / omitted from public lists |
+| Avg / Median Latency | 2696 ms / 2195 ms | — | — |
 
 ### Reports & Dashboard
 
